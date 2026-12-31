@@ -10,6 +10,9 @@ const MODEL_OVERRIDES: Dictionary = {
 	"bed": "res://assets/models/polyfork/bed.glb",
 	"locker": "res://assets/models/polyfork/locker.glb",
 	"callbox": "res://assets/models/polyfork/phone_booth.glb",
+	"item_crowbar": "res://assets/models/items/crowbar.glb",
+	"item_bolt_cutters": "res://assets/models/items/bolt_cutters.glb",
+	"item_battery": "res://assets/models/items/battery/source/dry_cell.glb",
 	"item_main_key": "res://assets/models/polyfork/key.glb",
 	"item_bottle": "res://assets/models/polyfork/bottle.glb",
 	"item_ev_ledger": "res://assets/models/polyfork/journal.glb",
@@ -24,6 +27,9 @@ const MODEL_OVERRIDES: Dictionary = {
 const MODEL_SCALES: Dictionary = {
 	"bed": Vector3(0.95, 0.95, 0.95),
 	"locker": Vector3(0.62, 1.05, 0.98),
+	"item_crowbar": Vector3(0.50, 0.50, 0.50),
+	"item_bolt_cutters": Vector3(0.32, 0.32, 0.32),
+	"item_battery": Vector3(0.052, 0.052, 0.052),
 	"item_main_key": Vector3(1.8, 1.8, 1.8),
 	"item_bottle": Vector3(1.35, 1.35, 1.35),
 	"item_ev_ledger": Vector3(1.55, 1.55, 1.55),
@@ -36,6 +42,8 @@ const MODEL_ROTATIONS: Dictionary = {
 	"wardrobe": Vector3(0, 180, 0),
 	"locker": Vector3(0, 180, 0),
 	"callbox": Vector3(0, 180, 0),
+	"item_crowbar": Vector3(-90, 0, 0),
+	"item_battery": Vector3(0, 0, 90),
 	"item_ev_newspaper": Vector3(-90, 0, 0),
 	"item_ev_photo": Vector3(-90, 0, 0),
 }

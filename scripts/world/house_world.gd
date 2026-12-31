@@ -425,6 +425,11 @@ func _build_upper_floor() -> void:
 func _build_attic_floor() -> void:
 	# Level 2 Attic Loft (Y = 6.0): X=[-8.5..8.5], Z=[-9.5..5.5] with Attic Stair hole X=[-3.6..-1.6], Z=[-3.0..2.6]
 	_add_slab_with_hole(-8.5, 8.5, -9.5, 5.5, -3.6, -1.6, -3.0, 2.6, ATTIC_Y, _mat_floor_wood, "Attic")
+	# Watertight Upper Floor ceiling rim covering outer walls [-11.2..11.2, -12.2..12.2] so zero sky leaks!
+	_add_slab_rect(-11.2, -8.5, -12.2, 12.2, ATTIC_Y, _mat_wall_int, "UpperCeilW", false)
+	_add_slab_rect(8.5, 11.2, -12.2, 12.2, ATTIC_Y, _mat_wall_int, "UpperCeilE", false)
+	_add_slab_rect(-8.5, 8.5, -12.2, -9.5, ATTIC_Y, _mat_wall_int, "UpperCeilN", false)
+	_add_slab_rect(-8.5, 8.5, 5.5, 12.2, ATTIC_Y, _mat_wall_int, "UpperCeilS", false)
 	# Upper Floor ceiling outer cap / Attic walls + Roof
 	_add_solid_box(_decor_root, Vector3(22.8, 0.25, 24.8), Vector3(0.0, ATTIC_Y + WALL_H + 0.125, 0.0), _mat_wall_ext, "MansionRoof", false)
 	_add_wall_segment(-8.5, -9.5, 8.5, -9.5, ATTIC_Y, WALL_H, EXT_T, _mat_wall_ext, "AttN")

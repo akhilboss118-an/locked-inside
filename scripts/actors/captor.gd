@@ -42,6 +42,9 @@ var _using_fbx: bool = false
 var _current_anim: String = ""
 var _attack_busy: bool = false
 var _last_vo_ms: int = -10000
+var _door_ray: RayCast3D
+var _stuck_check_pos: Vector3 = Vector3.ZERO
+var _stuck_timer: float = 0.0
 
 func _ready() -> void:
 	collision_layer = 4  # Captor layer
@@ -69,6 +72,16 @@ func _ready() -> void:
 	nav_agent.avoidance_enabled = false
 	add_child(nav_agent)
 
+	# Forward door-detector ray so Host smoothly opens closed interior/bedroom doors instead of getting stuck!
+	_door_ray = RayCast3D.new()
+	_door_ray.name = "DoorRay"
+	_door_ray.position = Vector3(0, 1.05, 0)
+	_door_ray.target_position = Vector3(0, 0, -1.55)
+	_door_ray.collision_mask = 8 # Interactable layer
+	_door_ray.collide_with_areas = false
+	_door_ray.collide_with_bodies = true
+	add_child(_door_ray)
+
 func _build_captor_visual() -> void:
 	if ResourceLoader.exists(CAPTOR_FBX):
 		var packed := load(CAPTOR_FBX) as PackedScene
@@ -95,10 +108,40 @@ func _build_captor_visual() -> void:
 						if anim_player.has_animation_library("captor"):
 							anim_player.remove_animation_library("captor")
 						anim_player.add_animation_library("captor", lib)
+						_attach_pencil_weapon(inst)
 						_using_fbx = true
 						_play_anim("walking", 1.0)
 						return
 	PlaceholderModels.build_captor_placeholder(model_slot)
+
+func _attach_pencil_weapon(inst: Node3D) -> void:
+	# Attach the user's low-poly wooden pencil inside Host's right hand (instead of bat/pipe)!
+	if not ResourceLoader.exists("res://assets/models/items/pencil.glb"):
+		return
+	var skels := inst.find_children("*", "Skeleton3D", true, false)
+	if skels.is_empty():
+		return
+	var sk := skels[0] as Skeleton3D
+	var rh_idx := sk.find_bone("mixamorig_RightHand")
+	if rh_idx < 0:
+		return
+	var attach := BoneAttachment3D.new()
+	attach.name = "RightHandWeapon"
+	attach.bone_name = "mixamorig_RightHand"
+	attach.bone_idx = rh_idx
+	sk.add_child(attach)
+
+	var pps := load("res://assets/models/items/pencil.glb") as PackedScene
+	if pps == null:
+		return
+	var pencil := pps.instantiate() as Node3D
+	pencil.name = "HostPencil"
+	# pencil.glb is ~13.5 units tall along Y; captor inst is scaled 1.92 -> 0.0155 gives ~0.40m menacing grip!
+	pencil.scale = Vector3.ONE * 0.0155
+	pencil.position = Vector3(0.0, 0.045, 0.015)
+	pencil.rotation_degrees = Vector3(88.0, 0.0, 12.0)
+	PlaceholderModels.prepare_imported_model(pencil)
+	attach.add_child(pencil)
 
 func _cap_mobile_textures(inst: Node3D) -> void:
 	for g in inst.find_children("*", "GeometryInstance3D", true, false):
@@ -311,7 +354,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= gravity * delta
 	else:
 		velocity.y = 0.0
+	_check_and_open_blocking_door()
 	move_and_slide()
+	_update_unstuck(delta)
 
 	# Only run procedural sway if FBX fallback is active
 	if not _using_fbx and model_slot:
@@ -321,6 +366,45 @@ func _physics_process(delta: float) -> void:
 			model_slot.position.y = absf(sin(_bob_t)) * 0.06
 		else:
 			model_slot.position.y = lerpf(model_slot.position.y, 0.0, delta * 6.0)
+
+func _check_and_open_blocking_door() -> void:
+	if _door_ray and _door_ray.is_colliding():
+		var col := _door_ray.get_collider()
+		if col and col.has_method("open_by_captor"):
+			col.call("open_by_captor")
+			return
+	# Safety check for slightly angled doorway approaches (especially off stairs)
+	for d in get_tree().get_nodes_in_group("interactables"):
+		if d is DoorInteractable and (d as DoorInteractable).can_captor_open():
+			var dpos := (d as Node3D).global_position
+			if absf(dpos.y - global_position.y) < 1.2 and global_position.distance_to(dpos) < 1.65:
+				(d as DoorInteractable).open_by_captor()
+				return
+
+func _update_unstuck(delta: float) -> void:
+	if state != State.PATROL and state != State.INVESTIGATE:
+		_stuck_timer = 0.0
+		_stuck_check_pos = global_position
+		return
+	if nav_agent == null or nav_agent.is_navigation_finished():
+		_stuck_timer = 0.0
+		return
+	var moved := Vector2(global_position.x - _stuck_check_pos.x, global_position.z - _stuck_check_pos.z).length()
+	if moved > 0.25:
+		_stuck_check_pos = global_position
+		_stuck_timer = 0.0
+		return
+	_stuck_timer += delta
+	if _stuck_timer >= 2.2:
+		_stuck_timer = 0.0
+		_stuck_check_pos = global_position
+		# Last-resort unstuck: try nearby doors, otherwise skip cleanly to next waypoint
+		_check_and_open_blocking_door()
+		if state == State.PATROL:
+			_advance_patrol()
+		elif state == State.INVESTIGATE:
+			state = State.SEARCH
+			_state_timer = 2.5
 
 func _trigger_catch_attack() -> void:
 	_attack_busy = true

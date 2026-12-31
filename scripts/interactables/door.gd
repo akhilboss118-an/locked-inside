@@ -73,10 +73,34 @@ func _build_visual() -> void:
 			var bx := (float(i) / (bars - 1)) * (door_width - 0.1) + 0.05
 			PlaceholderModels.add_box(slot, Vector3(0.06, door_height, 0.06), Vector3(bx, door_height * 0.5, 0), mat_bar, "Bar%d" % i)
 	else:
-		var mat := PlaceholderModels.make_mat(body_color, 0.85)
-		PlaceholderModels.add_box(slot, Vector3(door_width, door_height, 0.10), Vector3(door_width * 0.5, door_height * 0.5, 0), mat, "DoorLeaf")
-		var mat_knob := PlaceholderModels.make_mat(Color(0.78, 0.64, 0.26), 0.35)
-		PlaceholderModels.add_box(slot, Vector3(0.12, 0.10, 0.18), Vector3(door_width - 0.18, 1.02, 0), mat_knob, "Knob")
+		var built_door := false
+		if ResourceLoader.exists("res://assets/models/doors/psx_doors_pack.glb"):
+			var dps := load("res://assets/models/doors/psx_doors_pack.glb") as PackedScene
+			if dps:
+				var droot := dps.instantiate() as Node3D
+				var leaf_name := "Front Door_006_001" if door_kind == DoorKind.FRONT_EXIT else "Worn Door_004_001"
+				var leaf_src := droot.find_child(leaf_name, true, false) as Node3D
+				if leaf_src:
+					var holder := Node3D.new()
+					holder.name = "PSXDoorLeaf"
+					# Raw PSX leaves are Z-up (-0.98..-0.90 bottom, H=1.806) and X from -0.765..0.0 (W=0.756)
+					holder.position = Vector3(door_width, door_height * 0.5 + 0.108, 0.0)
+					holder.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+					holder.scale = Vector3(door_width / 0.756, 0.85, door_height / 1.806)
+					var clone := leaf_src.duplicate() as Node3D
+					clone.position = Vector3.ZERO
+					clone.rotation = Vector3.ZERO
+					clone.scale = Vector3.ONE
+					PlaceholderModels.prepare_imported_model(clone)
+					holder.add_child(clone)
+					slot.add_child(holder)
+					built_door = true
+				droot.free()
+		if not built_door:
+			var mat := PlaceholderModels.make_mat(body_color, 0.85)
+			PlaceholderModels.add_box(slot, Vector3(door_width, door_height, 0.10), Vector3(door_width * 0.5, door_height * 0.5, 0), mat, "DoorLeaf")
+			var mat_knob := PlaceholderModels.make_mat(Color(0.78, 0.64, 0.26), 0.35)
+			PlaceholderModels.add_box(slot, Vector3(0.12, 0.10, 0.18), Vector3(door_width - 0.18, 1.02, 0), mat_knob, "Knob")
 
 	# Extra lock indicators on Front Exit & Yard Gate
 	if door_kind == DoorKind.FRONT_EXIT:
@@ -208,6 +232,23 @@ func interact(player: Node) -> void:
 					AudioManager.play_sfx("locked", -6.0)
 				return
 			_toggle_open(player)
+
+func can_captor_open() -> bool:
+	return (not is_open) and (door_kind == DoorKind.INTERIOR or door_kind == DoorKind.HOLDING_CELL)
+
+func open_by_captor() -> bool:
+	if not can_captor_open():
+		return false
+	is_open = true
+	if _anim_tween:
+		_anim_tween.kill()
+	_anim_tween = create_tween()
+	_anim_tween.tween_property(_hinge, "rotation_degrees:y", hinge_angle_deg, 0.30).set_trans(Tween.TRANS_SINE)
+	if _collider:
+		_collider.disabled = true
+	AudioManager.play_sfx("door", -8.0, 0.80)
+	door_opened.emit(global_position)
+	return true
 
 func _toggle_open(player: Node) -> void:
 	is_open = not is_open

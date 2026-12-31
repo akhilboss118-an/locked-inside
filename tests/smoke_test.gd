@@ -192,6 +192,20 @@ func _run_tests() -> void:
 	_assert_true(hiding_count == 8, "Exactly 8 Polyfork hiding spots across 4 levels (%d)" % hiding_count)
 	_assert_true(door_count == 16, "All 16 doors/gates exist (%d)" % door_count)
 	_assert_true(has_callbox and has_fusebox and has_safe and has_note, "Phone Booth, FuseBox, SafeBox, and CodeNote exist")
+	_assert_true(world.find_child("PSXDoorLeaf", true, false) != null, "PSX doors pack leaf mounted on doors")
+	_assert_true(world.find_child("SafeDoorPivot", true, false) != null, "Old Iron Safe swinging door pivot mounted")
+	_assert_true(captor != null and captor.find_child("HostPencil", true, false) != null, "Host holds low-poly pencil weapon in right hand")
+	_assert_true(world.find_child("UpperCeilW", true, false) != null and world.find_child("UpperCeilN", true, false) != null, "Upper Floor outer ceiling rims seal sky gap")
+	# Verify Host can automatically open closed interior doors instead of getting stuck
+	var closed_int: Node = null
+	for n in interactables:
+		var scr := n.get_script() as Script
+		if scr and scr.resource_path.ends_with("door.gd") and bool(n.call("can_captor_open")):
+			closed_int = n
+			break
+	_assert_true(closed_int != null and bool(closed_int.call("open_by_captor")) == true and bool(closed_int.get("is_open")) == true, "Captor can open closed interior door cleanly")
+	if captor:
+		_assert_true(captor.find_child("DoorRay", true, false) != null, "Captor DoorRay obstacle detector attached")
 
 	# 4. Verify 3-attempt catch flow & endings
 	if gm.is_connected("ending_triggered", Callable(world, "_on_ending_triggered")):
