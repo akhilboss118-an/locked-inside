@@ -10,6 +10,8 @@ var _slot: Node3D
 var _glint: MeshInstance3D
 var _base_y: float = 0.0
 var _time_acc: float = 0.0
+var _is_ev: bool = false
+var _glint_scale: float = 0.9
 
 func setup_item(id: String, unique_pickup_id: String = "") -> void:
 	item_id = id
@@ -38,6 +40,10 @@ func _ready() -> void:
 	col.position = Vector3(0, 0.22, 0)
 	add_child(col)
 	_base_y = _slot.position.y
+	_is_ev = (_item_data and _item_data.item_type == ItemData.ItemType.EVIDENCE)
+	var bonus := GameManager.get_active_character().evidence_highlight_bonus if _is_ev else 0.0
+	_glint_scale = 1.25 if bonus > 0.0 else 0.9
+	_glint.scale = Vector3.ONE * _glint_scale
 
 func _process(delta: float) -> void:
 	_time_acc += delta
@@ -46,9 +52,6 @@ func _process(delta: float) -> void:
 		_slot.rotate_y(delta * 0.85)
 	if _glint:
 		_glint.position.y = 0.40 + sin(_time_acc * 3.4) * 0.05
-		var is_ev := (_item_data and _item_data.item_type == ItemData.ItemType.EVIDENCE)
-		var bonus := GameManager.get_active_character().evidence_highlight_bonus if is_ev else 0.0
-		_glint.scale = Vector3.ONE * (1.25 if bonus > 0.0 else 0.9)
 
 func get_prompt(_player: Node) -> String:
 	var tag := " [EVIDENCE]" if (_item_data and _item_data.item_type == ItemData.ItemType.EVIDENCE) else ""

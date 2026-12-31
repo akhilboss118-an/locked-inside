@@ -18,9 +18,9 @@ enum State {
 const CAPTOR_FBX := "res://assets/models/captor/captor.fbx"
 const CAPTOR_ANIM_LIB := "res://assets/models/captor/captor_anims.res"
 
-@export var patrol_speed: float = 1.95
-@export var investigate_speed: float = 2.65
-@export var chase_speed: float = 3.65
+@export var patrol_speed: float = 1.15
+@export var investigate_speed: float = 1.55
+@export var chase_speed: float = 2.65
 @export var catch_distance: float = 1.65
 @export var sight_range: float = 13.0
 @export var gravity: float = 16.0
@@ -48,6 +48,8 @@ var _stuck_timer: float = 0.0
 var _chase_stuck_total: float = 0.0
 var _noise_heat: float = 0.0
 var _last_lure_msg_ms: int = -10000
+var _cached_doors: Array[DoorInteractable] = []
+var _door_scan_timer: float = 0.0
 
 func _ready() -> void:
 	collision_layer = 4  # Captor layer
@@ -151,25 +153,7 @@ func _attach_pencil_weapon(inst: Node3D) -> void:
 func _cap_mobile_textures(inst: Node3D) -> void:
 	for g in inst.find_children("*", "GeometryInstance3D", true, false):
 		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for mi in inst.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		if m.mesh == null:
-			continue
-		for s in range(m.mesh.get_surface_count()):
-			var mat := m.get_surface_override_material(s)
-			if mat == null:
-				mat = m.mesh.surface_get_material(s)
-			if mat is StandardMaterial3D:
-				var sm := mat as StandardMaterial3D
-				if sm.albedo_texture and (sm.albedo_texture.get_width() > 1024 or sm.albedo_texture.get_height() > 1024):
-					var img := sm.albedo_texture.get_image()
-					if img and not img.is_empty():
-						if img.is_compressed():
-							img.decompress()
-						img.resize(1024, 1024, Image.INTERPOLATE_BILINEAR)
-						var dup := sm.duplicate() as StandardMaterial3D
-						dup.albedo_texture = ImageTexture.create_from_image(img)
-						m.set_surface_override_material(s, dup)
+	PlaceholderModels.cap_mobile_textures(inst)
 
 func _play_anim(anim_name: String, speed: float = 1.0, force: bool = false) -> void:
 	if not _using_fbx or anim_player == null:
@@ -194,6 +178,10 @@ func setup_ai(player: PlayerController, points: Array[Vector3], home: Vector3) -
 	if _player_ref:
 		_player_ref.noise_emitted.connect(on_noise_heard)
 	GameManager.host_alert_event.connect(on_story_event)
+	_cached_doors.clear()
+	for d in get_tree().get_nodes_in_group("interactables"):
+		if d is DoorInteractable:
+			_cached_doors.append(d as DoorInteractable)
 	if not patrol_points.is_empty():
 		_set_target(patrol_points[0])
 
@@ -292,19 +280,19 @@ func _physics_process(delta: float) -> void:
 			if _state_timer <= 0.0:
 				state = State.PATROL
 				_advance_patrol()
-				_play_anim("walking", 1.0)
+				_play_anim("walking", 0.68)
 			return
 		State.PATROL:
-			_play_anim("walking", 1.0)
+			_play_anim("walking", 0.68)
 			if can_see:
 				_enter_chase()
 			elif nav_agent.is_navigation_finished():
 				_state_timer += delta
-				if _state_timer >= 1.2:
+				if _state_timer >= 1.5:
 					_state_timer = 0.0
 					_advance_patrol()
 		State.INVESTIGATE:
-			_play_anim("walking", 1.25 + float(GameManager.host_escalation) * 0.08)
+			_play_anim("walking", 0.85 + float(GameManager.host_escalation) * 0.05)
 			if can_see:
 				_enter_chase()
 			elif nav_agent.is_navigation_finished() or _state_timer <= 0.0:
@@ -315,7 +303,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				_state_timer -= delta
 		State.CHASE:
-			_play_anim("walking", 1.75)
+			_play_anim("walking", 1.18)
 			if can_see:
 				_last_seen_pos = _player_ref.global_position
 				_set_target(_last_seen_pos)
@@ -341,10 +329,10 @@ func _physics_process(delta: float) -> void:
 				if _state_timer <= 0.0:
 					state = State.PATROL
 					_advance_patrol()
-					_play_anim("walking", 1.0)
+					_play_anim("walking", 0.68)
 				return
 
-	var esc_mult := 1.0 + float(GameManager.host_escalation) * 0.055
+	var esc_mult := 1.0 + float(GameManager.host_escalation) * 0.035
 	var spd := patrol_speed
 	if state == State.INVESTIGATE:
 		spd = investigate_speed
@@ -370,7 +358,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= gravity * delta
 	else:
 		velocity.y = 0.0
-	_check_and_open_blocking_door()
+	_check_and_open_blocking_door(delta)
 	move_and_slide()
 	_update_unstuck(delta)
 
@@ -383,18 +371,22 @@ func _physics_process(delta: float) -> void:
 		else:
 			model_slot.position.y = lerpf(model_slot.position.y, 0.0, delta * 6.0)
 
-func _check_and_open_blocking_door() -> void:
+func _check_and_open_blocking_door(delta: float = 0.1) -> void:
 	if _door_ray and _door_ray.is_colliding():
 		var col := _door_ray.get_collider()
 		if col and col.has_method("open_by_captor"):
 			col.call("open_by_captor")
 			return
-	# Safety check for slightly angled doorway approaches (especially off stairs)
-	for d in get_tree().get_nodes_in_group("interactables"):
-		if d is DoorInteractable and (d as DoorInteractable).can_captor_open():
-			var dpos := (d as Node3D).global_position
+	# Throttled cached-door scan (5 Hz instead of scanning scene group every physics tick!)
+	_door_scan_timer -= delta
+	if _door_scan_timer > 0.0:
+		return
+	_door_scan_timer = 0.22
+	for d in _cached_doors:
+		if is_instance_valid(d) and d.can_captor_open():
+			var dpos := d.global_position
 			if absf(dpos.y - global_position.y) < 1.3 and global_position.distance_to(dpos) < 1.90:
-				(d as DoorInteractable).open_by_captor()
+				d.open_by_captor()
 				return
 
 func _update_unstuck(delta: float) -> void:

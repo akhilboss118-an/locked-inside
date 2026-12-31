@@ -361,6 +361,23 @@ func _build_cinema_ui() -> void:
 
 func _advance_shot(idx: int) -> void:
 	_shot = idx
+	# Low-end mobile optimization: ONLY animate/render the active shot's characters!
+	var groups := [
+		[_hero_walk],
+		[_hero_sit],
+		[_captor_walk],
+		[_captor_fight, _hero_victim_fight],
+		[_captor_carry, _hero_carried],
+		[_captor_leave, _hero_dropped],
+		[_hero_wakeup],
+	]
+	for gi in range(groups.size()):
+		var act := (gi == idx)
+		for nd in groups[gi]:
+			if nd != null and is_instance_valid(nd):
+				(nd as Node3D).visible = act
+				(nd as Node).process_mode = Node.PROCESS_MODE_INHERIT if act else Node.PROCESS_MODE_DISABLED
+
 	var p_name := GameManager.get_active_character().display_name
 	var ftw := create_tween()
 	_fade_rect.color.a = 0.85

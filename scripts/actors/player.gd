@@ -193,8 +193,8 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# Smooth head height & footsteps + noise emission
-	var target_h := 0.92 if is_crouching else 1.56
+	# Smooth head height & footsteps + noise emission (0.48m crouch crawls straight under ALL beds!)
+	var target_h := 0.48 if is_crouching else 1.56
 	if moving and is_on_floor():
 		var freq := 11.5 if wants_sprint else (5.0 if is_crouching else 8.0)
 		_head_bob_t += delta * freq
@@ -267,13 +267,22 @@ func toggle_crouch() -> void:
 	if is_hidden:
 		do_interact()
 		return
+	if is_crouching and _is_under_low_cover():
+		GameManager.post_message("Crawl out from under the bed before standing up.", 1.8)
+		return
 	is_crouching = not is_crouching
 	if is_crouching:
 		GameManager.mark_tutorial_done("crouched")
 	if body_col and body_col.shape is CapsuleShape3D:
 		var cap := body_col.shape as CapsuleShape3D
-		cap.height = 1.05 if is_crouching else 1.70
-		body_col.position.y = 0.525 if is_crouching else 0.85
+		cap.height = 0.56 if is_crouching else 1.70
+		body_col.position.y = 0.28 if is_crouching else 0.85
+
+func _is_under_low_cover() -> bool:
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.42, 0), global_position + Vector3(0, 1.48, 0), 1)
+	var hit := space.intersect_ray(q)
+	return not hit.is_empty()
 
 func toggle_flashlight() -> void:
 	if battery <= 0.01 and not flashlight_on:
@@ -325,7 +334,10 @@ func is_hiding_in(spot: Node) -> bool:
 	return is_hidden and _hiding_spot_ref == spot
 
 func is_effectively_hidden() -> bool:
-	return is_hidden and not _caught_entering_spot
+	if is_hidden and not _caught_entering_spot:
+		return true
+	# Physically crouching under ANY bed also hides you from the Host!
+	return is_crouching and _is_under_low_cover()
 
 func emit_noise(origin: Vector3, radius: float) -> void:
 	noise_emitted.emit(origin, radius)

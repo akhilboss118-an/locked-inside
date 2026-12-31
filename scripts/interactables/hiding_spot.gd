@@ -33,20 +33,35 @@ func _ready() -> void:
 	add_child(slot)
 	PlaceholderModels.build_hiding_spot_placeholder(slot, spot_style)
 
-	var col := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	match spot_style:
-		"bed":
-			shape.size = Vector3(1.55, 0.90, 2.10)
-			col.position = Vector3(0, 0.45, 0)
-		"locker":
+	if spot_style == "bed":
+		# Raise bed frame cleanly so player can physically CROUCH-CRAWL underneath all beds!
+		slot.scale = Vector3(1.0, 1.38, 1.0)
+		var mat_col := CollisionShape3D.new()
+		var mat_sh := BoxShape3D.new()
+		mat_sh.size = Vector3(1.55, 0.34, 2.10)
+		mat_col.shape = mat_sh
+		mat_col.position = Vector3(0, 0.90, 0) # Open 0.73m crawl space underneath!
+		add_child(mat_col)
+		# Add tiny corner leg posts only (leaves all 4 sides open for crouching under!)
+		for lx in [-0.70, 0.70]:
+			for lz in [-0.95, 0.95]:
+				var lcol := CollisionShape3D.new()
+				var lsh := BoxShape3D.new()
+				lsh.size = Vector3(0.11, 0.72, 0.11)
+				lcol.shape = lsh
+				lcol.position = Vector3(lx, 0.36, lz)
+				add_child(lcol)
+	else:
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		if spot_style == "locker":
 			shape.size = Vector3(0.95, 2.00, 0.70)
 			col.position = Vector3(0, 1.00, 0)
-		_:
+		else:
 			shape.size = Vector3(1.15, 2.05, 0.74)
 			col.position = Vector3(0, 1.025, 0)
-	col.shape = shape
-	add_child(col)
+		col.shape = shape
+		add_child(col)
 
 func get_prompt(player: Node) -> String:
 	if occupied and player.has_method("is_hiding_in") and player.is_hiding_in(self):

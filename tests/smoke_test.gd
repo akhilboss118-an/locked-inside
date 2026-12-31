@@ -196,6 +196,11 @@ func _run_tests() -> void:
 	_assert_true(world.find_child("SafeDoorPivot", true, false) != null, "Old Iron Safe swinging door pivot mounted")
 	_assert_true(captor != null and captor.find_child("HostPencil", true, false) != null, "Host holds low-poly pencil weapon in right hand")
 	_assert_true(world.find_child("UpperCeilW", true, false) != null and world.find_child("UpperCeilN", true, false) != null, "Upper Floor outer ceiling rims seal sky gap")
+	_assert_true(world.get_node_or_null("HUDLayer") is CanvasLayer, "HUD mounted inside dedicated CanvasLayer for mobile")
+	var joy_node := world.find_child("JoyBase", true, false) as Control
+	var pad_node := world.find_child("ActionPad", true, false) as Control
+	_assert_true(joy_node != null and joy_node.visible and pad_node != null and pad_node.visible, "Mobile JoyBase & ActionPad controls visible on screen")
+	_assert_true(captor != null and float(captor.get("patrol_speed")) <= 1.3, "Host patrols at slow ominous pace (%.2f)" % (float(captor.get("patrol_speed")) if captor else 0.0))
 	# Verify Host can automatically open closed interior doors instead of getting stuck
 	var closed_int: Node = null
 	for n in interactables:

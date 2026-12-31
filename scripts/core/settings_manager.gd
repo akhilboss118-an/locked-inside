@@ -40,7 +40,7 @@ func set_look_sensitivity(value: float) -> void:
 func apply_settings() -> void:
 	var vp := get_viewport()
 	if vp:
-		vp.scaling_3d_scale = 0.82 if quality == Quality.LOW else 1.0
+		vp.scaling_3d_scale = 0.68 if quality == Quality.LOW else 0.88
 	var bus := AudioServer.get_bus_index("Master")
 	if bus >= 0:
 		AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(master_volume, 0.0001)))

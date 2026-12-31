@@ -37,6 +37,9 @@ var _inv_label: Label
 var _tutorial_label: Label
 var _vignette_mat: ShaderMaterial
 var _last_squad_text: String = ""
+var _captor_ref: Node = null
+var _hud_tick: float = 0.0
+var _is_mobile_ui: bool = false
 var _joy_touch_id: int = -1
 var _look_touch_id: int = -1
 var _joy_origin: Vector2 = Vector2.ZERO
@@ -62,7 +65,55 @@ func _ready() -> void:
 	_build_discovery_card()
 	_build_minimal_strips()
 	_build_horror_overlay()
+	_style_mobile_controls()
 	_refresh_hud()
+
+func _style_mobile_controls() -> void:
+	# High-contrast, neat, clean frosted touch controls always clearly visible on mobile & Web!
+	_is_mobile_ui = OS.has_feature("mobile") or OS.get_name() == "Android" or OS.get_name() == "iOS"
+	var joy_sb := StyleBoxFlat.new()
+	joy_sb.bg_color = Color(0.08, 0.10, 0.14, 0.62)
+	joy_sb.border_width_left = 3
+	joy_sb.border_width_top = 3
+	joy_sb.border_width_right = 3
+	joy_sb.border_width_bottom = 3
+	joy_sb.border_color = Color(0.95, 0.92, 0.85, 0.72)
+	joy_sb.corner_radius_top_left = 75
+	joy_sb.corner_radius_top_right = 75
+	joy_sb.corner_radius_bottom_right = 75
+	joy_sb.corner_radius_bottom_left = 75
+	joy_base.add_theme_stylebox_override("panel", joy_sb)
+	joy_base.visible = true
+	var knob_sb := StyleBoxFlat.new()
+	knob_sb.bg_color = Color(0.96, 0.92, 0.82, 0.82)
+	knob_sb.corner_radius_top_left = 30
+	knob_sb.corner_radius_top_right = 30
+	knob_sb.corner_radius_bottom_right = 30
+	knob_sb.corner_radius_bottom_left = 30
+	joy_knob.add_theme_stylebox_override("panel", knob_sb)
+
+	var pad := get_node_or_null("ActionPad") as GridContainer
+	if pad:
+		pad.visible = true
+		var bsb := StyleBoxFlat.new()
+		bsb.bg_color = Color(0.07, 0.09, 0.13, 0.76)
+		bsb.border_width_left = 2
+		bsb.border_width_top = 2
+		bsb.border_width_right = 2
+		bsb.border_width_bottom = 2
+		bsb.border_color = Color(0.92, 0.88, 0.78, 0.68)
+		bsb.corner_radius_top_left = 10
+		bsb.corner_radius_top_right = 10
+		bsb.corner_radius_bottom_right = 10
+		bsb.corner_radius_bottom_left = 10
+		for b in pad.get_children():
+			if b is Button:
+				(b as Button).add_theme_stylebox_override("normal", bsb)
+		if _is_mobile_ui:
+			interact_btn.text = "ACT"
+			var lb := pad.get_node_or_null("LightBtn") as Button
+			if lb: lb.text = "LIGHT"
+			drop_btn.text = "DROP"
 
 func _build_horror_overlay() -> void:
 	# Ultra-cheap single-pass vignette + film grain matching reference horror screenshots
@@ -198,19 +249,24 @@ func _process(delta: float) -> void:
 		_discovery_timer -= delta
 		if _discovery_timer <= 0.0 and _discovery_panel:
 			_discovery_panel.visible = false
-	# Keep Host mood readout live without redundant text rebuilds every frame
-	var captor := get_tree().get_first_node_in_group("captor")
-	if captor and captor.has_method("get_mood_text"):
-		var mood := str(captor.call("get_mood_text"))
+	# Throttle HUD mood & vignette updates to ~10 Hz (eliminates per-frame group scans on mobile!)
+	_hud_tick -= delta
+	if _hud_tick > 0.0:
+		return
+	_hud_tick = 0.10
+	if _captor_ref == null or not is_instance_valid(_captor_ref):
+		_captor_ref = get_tree().get_first_node_in_group("captor")
+	if _captor_ref and _captor_ref.has_method("get_mood_text"):
+		var mood := str(_captor_ref.call("get_mood_text"))
 		var c := GameManager.get_active_character()
 		var next_text := "%s (%s)  |  Chances: %d/%d  |  Host: %s" % [c.display_name, c.trait_name, GameManager.attempts_left, GameManager.MAX_ATTEMPTS, mood]
 		if next_text != _last_squad_text:
 			_last_squad_text = next_text
 			squad_label.text = next_text
-	if _vignette_mat and _player and captor:
-		var d := _player.global_position.distance_to((captor as Node3D).global_position)
+	if _vignette_mat and _player and _captor_ref:
+		var d := _player.global_position.distance_to((_captor_ref as Node3D).global_position)
 		var danger := clampf(1.0 - (d / 13.0), 0.0, 1.0)
-		if int(captor.get("state")) == 2: # CHASE
+		if int(_captor_ref.get("state")) == 2: # CHASE
 			danger = maxf(danger, 0.78)
 		_vignette_mat.set_shader_parameter("danger_amount", danger)
 

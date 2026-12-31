@@ -182,11 +182,8 @@ func _setup_environment() -> void:
 	env.ambient_light_color = Color(0.26, 0.23, 0.21)
 	env.ambient_light_energy = 0.14
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.08
-	env.adjustment_enabled = true
-	env.adjustment_brightness = 0.98
-	env.adjustment_contrast = 1.15
-	env.adjustment_saturation = 0.86
+	env.tonemap_exposure = 1.12
+	env.adjustment_enabled = false # Disabled on mobile for extra FPS (ACES already gives crisp contrast!)
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.022, 0.024, 0.032)
 	env.fog_density = 0.034
@@ -247,17 +244,7 @@ func _add_wall_segment(x1: float, z1: float, x2: float, z2: float, y_base: float
 	var dir := delta / length
 	var angle_y := atan2(-dir.z, dir.x)
 
-	# Visual Victorian wainscoting chair-rail & dark baseboard trim on interior walls (Ref #1/#3/#4)!
-	var is_mansion_wall := (thick <= INT_T + 0.02 or y_base >= 0.0) and not wall_name.begins_with("Fence") and not wall_name.begins_with("Ext")
-	if is_mansion_wall and door_center_t < 0.0:
-		var t_mid := (p1 + p2) * 0.5
-		var base_m := PlaceholderModels.add_box(_decor_root, Vector3(length, 0.14, thick + 0.05), t_mid + Vector3(0, y_base + 0.07, 0), _mat_wood_dark, wall_name + "_Base")
-		base_m.rotation.y = angle_y
-		var rail_m := PlaceholderModels.add_box(_decor_root, Vector3(length, 0.07, thick + 0.045), t_mid + Vector3(0, y_base + 0.96, 0), _mat_wood_mid, wall_name + "_Rail")
-		rail_m.rotation.y = angle_y
-		var crown_m := PlaceholderModels.add_box(_decor_root, Vector3(length, 0.12, thick + 0.06), t_mid + Vector3(0, y_base + height - 0.06, 0), _mat_wood_dark, wall_name + "_Crown")
-		crown_m.rotation.y = angle_y
-
+	# Lightweight mansion trim: keep doorway casings only (cuts ~85 extra mesh draw calls on mobile!)
 	if door_center_t < 0.0:
 		var mid := (p1 + p2) * 0.5 + Vector3(0, y_base + height * 0.5, 0)
 		var b := _add_solid_box(_nav_geo_root, Vector3(length, height, thick), mid, mat, wall_name, true)
@@ -637,9 +624,9 @@ func _build_furniture_and_props() -> void:
 	_spawn_gltf("res://assets/models/props/mirror.gltf", Vector3(10.72, 1.65, 0.4), Vector3(0, -90, 0), Vector3.ONE * 0.72, "BathMirror")
 	_spawn_gltf("res://assets/models/props/plant.gltf", Vector3(-9.8, 0.0, 10.8), Vector3.ZERO, Vector3.ONE * 0.9, "PlantLiv")
 	_spawn_gltf("res://assets/models/props/mat.gltf", Vector3(0.0, 0.02, 8.6), Vector3.ZERO, Vector3(1.4, 0.6, 1.4), "FoyerMat")
-	# Locked Wake-Up Bedroom props (bed where Host left her + candle nightstand)
-	_add_col_only(Vector3(1.5, 0.62, 2.05), Vector3(-1.4, 0.31, -10.35), "WakeBedCol")
-	_spawn_gltf("res://assets/models/polyfork/bed.glb", Vector3(-1.4, 0.0, -10.35), Vector3(0, 180, 0), Vector3(0.95, 0.95, 0.95), "WakeBed")
+	# Locked Wake-Up Bedroom bed (raised with open mattress collider so you can CROUCH UNDER WakeBed too!)
+	_add_col_only(Vector3(1.5, 0.34, 2.05), Vector3(-1.4, 0.90, -10.35), "WakeBedCol")
+	_spawn_gltf("res://assets/models/polyfork/bed.glb", Vector3(-1.4, 0.0, -10.35), Vector3(0, 180, 0), Vector3(0.95, 1.32, 0.95), "WakeBed")
 	_add_col_only(Vector3(0.60, 0.60, 0.60), Vector3(-2.85, 0.30, -10.1), "WakeStandCol")
 	_spawn_gltf("res://assets/models/polyfork/wooden_crate.glb", Vector3(-2.85, 0.0, -10.1), Vector3.ZERO, Vector3.ONE * 0.95, "WakeStand")
 	_spawn_gltf("res://assets/models/props/candle.gltf", Vector3(-2.85, 0.58, -10.1), Vector3.ZERO, Vector3.ONE * 0.95, "WakeCandle")
@@ -726,13 +713,15 @@ func _build_horror_atmosphere_details() -> void:
 		var spos: Vector3 = sp[0]
 		PlaceholderModels.add_box(_decor_root, Vector3(0.10, 0.24, 0.10), spos, _mat_metal_dark, "SconceArm_%d" % i)
 		PlaceholderModels.add_cyl(_decor_root, 0.09, 0.16, spos + Vector3(0.08, 0.12, 0), mat_shade, "SconceShade_%d" % i, 6)
-		var sl := OmniLight3D.new()
-		sl.position = spos + Vector3(0.32, 0.06, 0)
-		sl.light_color = Color(1.0, 0.72, 0.38)
-		sl.light_energy = 1.25
-		sl.omni_range = 6.2
-		sl.shadow_enabled = false
-		add_child(sl)
+		# Keep only 2 warm sconce lights live on Ground/Upper to keep total lights ultra-fast on mobile!
+		if i == 0 or i == 3:
+			var sl := OmniLight3D.new()
+			sl.position = spos + Vector3(0.32, 0.06, 0)
+			sl.light_color = Color(1.0, 0.72, 0.38)
+			sl.light_energy = 1.35
+			sl.omni_range = 7.5
+			sl.shadow_enabled = false
+			add_child(sl)
 
 	# Dark vintage ceiling fan silhouettes in Living, Dining & Bedroom (Ref #2!)
 	for fp in [Vector3(-7.6, 2.74, 7.6), Vector3(-7.6, 2.74, -0.5), Vector3(-1.4, 2.74, -7.8)]:
@@ -791,18 +780,14 @@ func _build_puzzles_and_items() -> void:
 	_interact_root.add_child(safe)
 
 func _build_lights() -> void:
-	# Shadowless OmniLights spread across ALL 4 levels (ultra-fast on low-end mobile!)
+	# Lean mobile light budget (6 ceiling lights instead of 10 -> big GLES3 speedup!)
 	var bulb_spots := [
 		Vector3(0.0, 2.55, 8.2),                # Ground Foyer
 		Vector3(-7.6, 2.55, -0.5),              # Ground Dining Hall
 		Vector3(7.2, 2.55, 6.2),                # Ground Kitchen
-		Vector3(5.2, 2.55, -7.2),               # Ground Basement Stair Entry
-		Vector3(-6.8, BASE_Y + 2.55, -6.0),     # Basement Wine Cellar
-		Vector3(7.2, BASE_Y + 2.55, -6.2),      # Basement Boiler Room
-		Vector3(-0.6, FLOOR2_Y + 2.55, -6.5),   # Upper Hall North
-		Vector3(-0.6, FLOOR2_Y + 2.55, 7.2),    # Upper Hall South
-		Vector3(0.0, ATTIC_Y + 2.55, 0.5),      # Attic Landing
-		Vector3(0.0, ATTIC_Y + 2.55, -6.2),     # Attic Vault
+		Vector3(0.0, BASE_Y + 2.55, -6.2),      # Basement Center
+		Vector3(-0.6, FLOOR2_Y + 2.55, 0.0),    # Upper Hall Center
+		Vector3(0.0, ATTIC_Y + 2.55, -4.0),     # Attic Vault
 	]
 	for bp in bulb_spots:
 		PlaceholderModels.add_cyl(_decor_root, 0.09, 0.22, bp + Vector3(0, 0.14, 0), _mat_metal_dark, "Fixture", 6)
@@ -935,9 +920,14 @@ func _spawn_actors() -> void:
 	_captor.player_caught.connect(_on_player_caught)
 
 func _attach_hud() -> void:
+	# Dedicated CanvasLayer keeps mobile touch controls crisp & reliably rendered on ALL GPUs!
+	var hud_layer := CanvasLayer.new()
+	hud_layer.name = "HUDLayer"
+	hud_layer.layer = 10
+	add_child(hud_layer)
 	var hud_scene := load("res://scenes/ui/hud.tscn") as PackedScene
 	_hud = hud_scene.instantiate()
-	add_child(_hud)
+	hud_layer.add_child(_hud)
 	_hud.call("bind_player", _player)
 
 func _on_player_caught() -> void:
@@ -951,11 +941,53 @@ func _on_player_caught() -> void:
 		GameManager.trigger_ending("caught")
 		return
 
-	_player.global_position = _spawn_pos
-	_player.rotation_degrees.y = 180.0
-	_captor.reset_to_patrol(3.4)
-	GameManager.post_message("He caught you! You woke up back in the bedroom (%d/%d chances left)." % [GameManager.attempts_left, GameManager.MAX_ATTEMPTS], 4.2)
-	GameManager.auto_save(_player)
+	_captor.reset_to_patrol(6.0)
+	_play_wakeup_on_bed_cinematic()
+
+func _play_wakeup_on_bed_cinematic() -> void:
+	# Haunting in-world wake-up animation right on the bedroom bed (zero reload lag!)
+	_player.set_controls_locked(true)
+	var wake_layer := CanvasLayer.new()
+	wake_layer.layer = 20
+	add_child(wake_layer)
+	var black := ColorRect.new()
+	black.color = Color(0, 0, 0, 1.0)
+	black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wake_layer.add_child(black)
+	var cap_lbl := Label.new()
+	cap_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	cap_lbl.offset_top = -120
+	cap_lbl.offset_bottom = -50
+	cap_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap_lbl.add_theme_font_size_override("font_size", 22)
+	cap_lbl.add_theme_color_override("font_color", Color(0.96, 0.92, 0.84))
+	var ch_num := GameManager.MAX_ATTEMPTS - GameManager.attempts_left + 1
+	cap_lbl.text = "Attempt %d / %d…  You wake up back on the bed." % [ch_num, GameManager.MAX_ATTEMPTS] if GameManager.attempts_left > 1 else "FINAL CHANCE (%d / %d)…  Get out before he returns." % [ch_num, GameManager.MAX_ATTEMPTS]
+	wake_layer.add_child(cap_lbl)
+
+	# Place player lying sideways on WakeBed looking up toward the dark ceiling & candle!
+	_player.global_position = Vector3(-1.4, 0.65, -10.35)
+	_player.rotation_degrees = Vector3(0.0, 155.0, 0.0)
+	_player.head.position.y = 0.72
+	_player.head.rotation_degrees = Vector3(36.0, 0.0, -28.0)
+	AudioManager.play_enemy_breath(-12.0)
+
+	var tw := create_tween()
+	tw.tween_interval(0.75)
+	tw.tween_property(black, "color:a", 0.15, 0.85) # First groggy eyelid open
+	tw.tween_property(black, "color:a", 0.78, 0.32) # Blink shut
+	tw.tween_property(black, "color:a", 0.0, 0.95)  # Wake up clear!
+	tw.parallel().tween_property(_player.head, "rotation_degrees", Vector3.ZERO, 1.35).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(_player, "global_position", _spawn_pos, 0.95).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(_player.head, "position:y", 1.56, 0.85)
+	tw.parallel().tween_property(_player, "rotation_degrees:y", 180.0, 0.85)
+	tw.tween_callback(func():
+		wake_layer.queue_free()
+		_player.set_controls_locked(false)
+		GameManager.post_message("Your Evidence Bag is still safe (%d/%d). Stay low!" % [GameManager.collected_evidence.size(), GameManager.TOTAL_EVIDENCE_COUNT], 3.8)
+		GameManager.auto_save(_player)
+	)
 
 func _on_item_dropped_in_world(item_id: String, world_pos: Vector3) -> void:
 	var dp := ItemPickup.new()

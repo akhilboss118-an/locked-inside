@@ -14,6 +14,7 @@ const TOTAL_EVIDENCE_COUNT := 4
 const MAX_ATTEMPTS := 3
 
 var selected_character_id: String = "ananya"
+var _active_char_cache: CharacterData = null
 var attempts_left: int = MAX_ATTEMPTS
 
 var inventory: Dictionary = {}
@@ -50,7 +51,8 @@ func _process(delta: float) -> void:
 		run_elapsed_sec += delta
 
 func set_selected_character(char_id: String) -> void:
-	selected_character_id = RosterCatalog.get_character_by_id(char_id).id
+	_active_char_cache = RosterCatalog.get_character_by_id(char_id)
+	selected_character_id = _active_char_cache.id
 	state_updated.emit()
 
 func start_new_run() -> void:
@@ -79,7 +81,8 @@ func start_new_run() -> void:
 	state_updated.emit()
 
 func restore_from_save(data: Dictionary) -> void:
-	selected_character_id = RosterCatalog.get_character_by_id(str(data.get("character_id", "ananya"))).id
+	_active_char_cache = RosterCatalog.get_character_by_id(str(data.get("character_id", "ananya")))
+	selected_character_id = _active_char_cache.id
 	attempts_left = clampi(int(data.get("attempts_left", MAX_ATTEMPTS)), 1, MAX_ATTEMPTS)
 	times_caught = int(data.get("times_caught", 0))
 	run_elapsed_sec = float(data.get("run_elapsed_sec", 0.0))
@@ -149,7 +152,10 @@ func _rng_randomize_code() -> void:
 	safe_code = "%d%d%d" % [rng.randi_range(1, 9), rng.randi_range(0, 9), rng.randi_range(1, 9)]
 
 func get_active_character() -> CharacterData:
-	return RosterCatalog.get_character_by_id(selected_character_id)
+	# Cached to prevent allocating 3 new CharacterData resources on every frame!
+	if _active_char_cache == null or _active_char_cache.id != selected_character_id:
+		_active_char_cache = RosterCatalog.get_character_by_id(selected_character_id)
+	return _active_char_cache
 
 func has_item(item_id: String) -> bool:
 	return held_item_id == item_id or int(inventory.get(item_id, 0)) > 0

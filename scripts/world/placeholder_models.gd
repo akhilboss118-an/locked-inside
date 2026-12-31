@@ -60,10 +60,45 @@ static func make_mat(color: Color, roughness: float = 0.85, emission: Color = Co
 		m.emission_energy_multiplier = emission_energy
 	return m
 
+static var _resized_tex_cache: Dictionary = {}
+
+static func cap_mobile_textures(inst: Node3D) -> void:
+	# Shared 512px (mobile/Web) / 1024px (desktop) cache so 4K character/captor PNGs
+	# are resized ONCE per session instead of 6-10x during cutscenes!
+	var max_tex := 512 if (OS.has_feature("mobile") or OS.get_name() == "Web") else 1024
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		for s_idx in range(m.mesh.get_surface_count()):
+			var mat := m.get_surface_override_material(s_idx)
+			if mat == null:
+				mat = m.mesh.surface_get_material(s_idx)
+			if mat is StandardMaterial3D:
+				var sm := mat as StandardMaterial3D
+				var tex := sm.albedo_texture
+				if tex and (tex.get_width() > max_tex or tex.get_height() > max_tex):
+					var key := "%s_%d" % [tex.resource_path if not tex.resource_path.is_empty() else str(tex.get_rid()), max_tex]
+					var cached: Texture2D = _resized_tex_cache.get(key, null)
+					if cached == null:
+						var img := tex.get_image()
+						if img and not img.is_empty():
+							if img.is_compressed():
+								img.decompress()
+							img.resize(max_tex, max_tex, Image.INTERPOLATE_BILINEAR)
+							cached = ImageTexture.create_from_image(img)
+							_resized_tex_cache[key] = cached
+					if cached:
+						var dup := sm.duplicate() as StandardMaterial3D
+						dup.albedo_texture = cached
+						m.set_surface_override_material(s_idx, dup)
+
 static func prepare_imported_model(inst: Node3D) -> void:
 	## Mobile optimization + Polyfork vertex-color fix:
 	## 1) Turns off dynamic shadow casting on decorative imported meshes.
 	## 2) Enables vertex_color_use_as_albedo on surfaces carrying COLOR_0 without a texture.
+	## 3) Caps oversized 4K textures via shared session cache.
+	cap_mobile_textures(inst)
 	for g in inst.find_children("*", "GeometryInstance3D", true, false):
 		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
@@ -155,26 +190,12 @@ static func build_character_by_data(slot: Node3D, char_data: CharacterData, init
 				var found := false
 				for g in inst.find_children("*", "GeometryInstance3D", true, false):
 					(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				# Share cached 512px/1024px textures instead of resizing 4K PNGs on every spawn!
+				cap_mobile_textures(inst)
 				for mi in inst.find_children("*", "MeshInstance3D", true, false):
 					var m := mi as MeshInstance3D
 					if m.mesh == null:
 						continue
-					# Cap oversized 4K embedded textures to 1024px at runtime for low-end mobile VRAM
-					for s_idx in range(m.mesh.get_surface_count()):
-						var mat := m.get_surface_override_material(s_idx)
-						if mat == null:
-							mat = m.mesh.surface_get_material(s_idx)
-						if mat is StandardMaterial3D:
-							var sm := mat as StandardMaterial3D
-							if sm.albedo_texture and (sm.albedo_texture.get_width() > 1024 or sm.albedo_texture.get_height() > 1024):
-								var img := sm.albedo_texture.get_image()
-								if img and not img.is_empty():
-									if img.is_compressed():
-										img.decompress()
-									img.resize(1024, 1024, Image.INTERPOLATE_BILINEAR)
-									var dup := sm.duplicate() as StandardMaterial3D
-									dup.albedo_texture = ImageTexture.create_from_image(img)
-									m.set_surface_override_material(s_idx, dup)
 					var xf := Transform3D.IDENTITY
 					var cur: Node = m
 					while cur != inst and cur != null:

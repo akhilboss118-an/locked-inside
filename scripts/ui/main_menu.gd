@@ -270,6 +270,9 @@ func _sync_settings_ui() -> void:
 	quality_btn.text = "Graphics: LOW (Best for Mobile)" if SettingsManager.quality == SettingsManager.Quality.LOW else "Graphics: MEDIUM"
 	volume_slider.value = SettingsManager.master_volume
 	sens_slider.value = SettingsManager.look_sensitivity
+	var svp := get_node_or_null("ViewportWrap/SubViewport") as SubViewport
+	if svp:
+		svp.scaling_3d_scale = 0.65 if SettingsManager.quality == SettingsManager.Quality.LOW else 0.88
 
 func _on_play_pressed() -> void:
 	AudioManager.play_sfx("click", -5.0)
