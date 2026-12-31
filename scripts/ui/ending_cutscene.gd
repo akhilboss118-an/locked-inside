@@ -2,7 +2,7 @@ extends Node3D
 ## Short emotional 3D cinematic ending sequence (3 branches: full_justice, weak_case, caught)
 ## before transitioning to the Case Report summary screen.
 
-const CAPTOR_FBX := "res://assets/models/captor/captor.fbx"
+const CAPTOR_FBX := "res://assets/models/captor/captor.glb"
 const CAPTOR_ANIM_LIB := "res://assets/models/captor/captor_anims.res"
 const NEXT_SCENE := "res://scenes/ui/ending_screen.tscn"
 

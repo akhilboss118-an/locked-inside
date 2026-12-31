@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b4017emampiqg"
-path="res://.godot/imported/character_2.fbx-ee878f13d7b2a3121072e7dc4eb9a405.scn"
+uid="uid://cod1bberouw4p"
+path="res://.godot/imported/captor.glb-e90b5339faba4c1bf6c2479cd2a9b8a8.scn"
 
 [deps]
 
-source_file="res://assets/models/characters/character_2.fbx"
-dest_files=["res://.godot/imported/character_2.fbx-ee878f13d7b2a3121072e7dc4eb9a405.scn"]
+source_file="res://assets/models/captor/captor.glb"
+dest_files=["res://.godot/imported/captor.glb-e90b5339faba4c1bf6c2479cd2a9b8a8.scn"]
 
 [params]
 
@@ -32,7 +32,7 @@ meshes/force_disable_compression=false
 skins/use_named_skins=true
 animation/import=true
 animation/fps=30
-animation/trimming=true
+animation/trimming=false
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false
 import_script/path=""
@@ -40,7 +40,6 @@ materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
 _subresources={}
-fbx/importer=0
-fbx/allow_geometry_helper_nodes=false
-fbx/embedded_image_handling=1
-fbx/naming_version=2
+gltf/naming_version=2
+gltf/embedded_image_handling=1
+gltf/texture_map_mode=1

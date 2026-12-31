@@ -14,7 +14,7 @@ static func get_all_characters() -> Array[CharacterData]:
 	ananya.trait_description = "Spots evidence shimmer from farther away."
 	ananya.jacket_color = Color(0.22, 0.31, 0.44)
 	ananya.skin_color = Color(0.71, 0.51, 0.39)
-	ananya.model_scene_path = "res://assets/models/characters/character_1.fbx"
+	ananya.model_scene_path = "res://assets/models/characters/character_1.glb"
 	ananya.evidence_highlight_bonus = 6.0
 	list.append(ananya)
 
@@ -27,7 +27,7 @@ static func get_all_characters() -> Array[CharacterData]:
 	meera.trait_description = "35% quieter footsteps and +12% faster sprint."
 	meera.jacket_color = Color(0.55, 0.22, 0.24)
 	meera.skin_color = Color(0.73, 0.54, 0.42)
-	meera.model_scene_path = "res://assets/models/characters/character_2.fbx"
+	meera.model_scene_path = "res://assets/models/characters/character_2.glb"
 	meera.noise_multiplier = 0.65
 	meera.speed_multiplier = 1.12
 	list.append(meera)
@@ -41,7 +41,7 @@ static func get_all_characters() -> Array[CharacterData]:
 	kavya.trait_description = "Knows 2 digits of the Safe code, plus longer battery & stamina."
 	kavya.jacket_color = Color(0.32, 0.41, 0.25)
 	kavya.skin_color = Color(0.67, 0.48, 0.36)
-	kavya.model_scene_path = "res://assets/models/characters/character_3.fbx"
+	kavya.model_scene_path = "res://assets/models/characters/character_3.glb"
 	kavya.battery_drain_multiplier = 0.72
 	kavya.stamina_drain_multiplier = 0.75
 	kavya.reveals_safe_code_digits = 2

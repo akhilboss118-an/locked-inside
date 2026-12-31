@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dxa27fml10hu1"
+uid="uid://c04lolmxnv44d"
 path="res://.godot/imported/psx_doors_pack_0.png-7722b9beabf656b5284bd8988597f73c.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "91e85c9b4e11643390dd53fda1ba3a56"
 }
 
 [deps]
@@ -18,9 +15,9 @@ dest_files=["res://.godot/imported/psx_doors_pack_0.png-7722b9beabf656b5284bd898
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.78
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
@@ -39,5 +36,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=512
+detect_3d/compress_to=0

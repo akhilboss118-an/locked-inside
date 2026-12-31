@@ -2,25 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bw35gi0jmiexe"
-path.s3tc="res://.godot/imported/character_3_0.png-c0eca59e35a5e328477500c62985ec44.s3tc.ctex"
-path.etc2="res://.godot/imported/character_3_0.png-c0eca59e35a5e328477500c62985ec44.etc2.ctex"
+uid="uid://1ibqhc4iuja8"
+path="res://.godot/imported/captor_captor_0.png-4e12714af5d8d5c83e9821754276734d.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "6bcc1553e6cc3dbf499300f52b017acb"
+"md5": "76ba55f09621eb1f4f7e2faea9a698ca"
 }
 
 [deps]
 
-source_file="res://assets/models/characters/character_3_0.png"
-dest_files=["res://.godot/imported/character_3_0.png-c0eca59e35a5e328477500c62985ec44.s3tc.ctex", "res://.godot/imported/character_3_0.png-c0eca59e35a5e328477500c62985ec44.etc2.ctex"]
+source_file="res://assets/models/captor/captor_captor_0.png"
+dest_files=["res://.godot/imported/captor_captor_0.png-4e12714af5d8d5c83e9821754276734d.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -42,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

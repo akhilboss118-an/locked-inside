@@ -15,7 +15,7 @@ enum State {
 	COOLDOWN,
 }
 
-const CAPTOR_FBX := "res://assets/models/captor/captor.fbx"
+const CAPTOR_FBX := "res://assets/models/captor/captor.glb"
 const CAPTOR_ANIM_LIB := "res://assets/models/captor/captor_anims.res"
 
 @export var patrol_speed: float = 1.15

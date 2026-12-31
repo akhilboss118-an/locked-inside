@@ -7,7 +7,7 @@ extends Node3D
 ##   5. Carries Character to Locked Room (Captor using distinct CARRY_WALKING with victim held!)
 ##   6. Leaves Character Inside & Slams Door Shut (Captor backs out with WALKING, slams & locks)
 
-const CAPTOR_FBX := "res://assets/models/captor/captor.fbx"
+const CAPTOR_FBX := "res://assets/models/captor/captor.glb"
 const CAPTOR_ANIM_LIB := "res://assets/models/captor/captor_anims.res"
 const NEXT_SCENE := "res://scenes/world/house_world.tscn"
 
