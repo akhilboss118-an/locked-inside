@@ -34,6 +34,7 @@ var flashlight_on: bool = true
 var battery: float = 1.0
 var stamina: float = 1.0
 var _step_timer: float = 0.0
+var _bump_cooldown: float = 0.0
 var _head_bob_t: float = 0.0
 var _pitch: float = 0.0
 var _current_target: Interactable = null
@@ -194,6 +195,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	# Smooth head height & footsteps + noise emission (0.48m crouch crawls straight under ALL beds!)
+	_bump_cooldown = maxf(0.0, _bump_cooldown - delta)
 	var target_h := 0.48 if is_crouching else 1.56
 	if moving and is_on_floor():
 		var freq := 11.5 if wants_sprint else (5.0 if is_crouching else 8.0)
@@ -204,8 +206,23 @@ func _physics_process(delta: float) -> void:
 			_step_timer = 0.30 if wants_sprint else (0.62 if is_crouching else 0.44)
 			var vol := -7.0 if wants_sprint else (-18.0 if is_crouching else -12.0)
 			AudioManager.play_sfx("step", vol, randf_range(0.88, 1.12))
-			var base_radius := 11.5 if wants_sprint else (2.4 if is_crouching else 5.8)
-			emit_noise(global_position, base_radius * char_data.noise_multiplier)
+			# Only RUNNING emits loud footsteps that attract the Host! Walking & crouching stay quiet!
+			if wants_sprint:
+				emit_noise(global_position, 13.0 * char_data.noise_multiplier)
+		# Colliding into furniture/props while moving alerts the Host with a bump sound!
+		if _bump_cooldown <= 0.0 and not is_crouching:
+			for ci in range(get_slide_collision_count()):
+				var col := get_slide_collision(ci)
+				var nrm := col.get_normal()
+				if absf(nrm.y) > 0.55:
+					continue
+				var collider := col.get_collider() as Node
+				if collider and collider.name.ends_with("Col"):
+					_bump_cooldown = 1.8
+					AudioManager.play_sfx("locked", -6.0, randf_range(0.62, 0.78))
+					emit_noise(global_position, (15.5 if wants_sprint else 11.5) * char_data.noise_multiplier)
+					GameManager.post_message("You bumped into something! He might hear that...", 2.2)
+					break
 	else:
 		head.position.y = lerpf(head.position.y, target_h, delta * 10.0)
 		_step_timer = 0.12

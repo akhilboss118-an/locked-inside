@@ -237,11 +237,14 @@ func _run_tests() -> void:
 		player.call("drop_held_item")
 		_assert_true(str(gm.call("get_held_item_id")) == "", "DROP button empties hand cleanly")
 
-	# Verify cross-floor noise lures Host down from Upper Floor to Ground Floor!
+	# Verify quiet walking/door sounds do NOT lure Host from afar, while loud noises DO!
 	if captor:
 		captor.set("state", 0) # PATROL
-		captor.set("_noise_heat", 1.2)
+		captor.set("_noise_heat", 0.0)
 		(captor as Node3D).global_position = Vector3(-0.6, 3.0, -6.5)
+		captor.call("on_noise_heard", Vector3(0.0, 0.0, 4.0), 4.0) # Quiet door/step
+		_assert_true(int(captor.get("state")) == 0, "Quiet walking/door noise does NOT alert distant Host")
+		captor.set("_noise_heat", 1.2)
 		captor.call("on_noise_heard", Vector3(0.0, 0.0, 4.0), 18.5)
 		_assert_true(int(captor.get("state")) == 1, "Cross-floor loud noise pulls Host downstairs to INVESTIGATE")
 

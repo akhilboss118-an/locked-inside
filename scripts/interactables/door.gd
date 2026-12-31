@@ -260,7 +260,9 @@ func _toggle_open(player: Node) -> void:
 	if _collider:
 		_collider.disabled = is_open
 	AudioManager.play_sfx("door", -7.0, 1.0 if is_open else 0.86)
-	_emit_noise(player, 6.5)
+	# Opening/closing doors gently while crouched stays quiet; walking doors only carry 4m!
+	var is_cr: bool = (player != null and bool(player.get("is_crouching")))
+	_emit_noise(player, 2.0 if is_cr else 4.0)
 	door_opened.emit(global_position)
 
 func _emit_noise(player: Node, radius: float) -> void:

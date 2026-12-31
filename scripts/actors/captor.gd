@@ -229,20 +229,25 @@ func did_witness_hide(spot_pos: Vector3) -> bool:
 func on_noise_heard(origin: Vector3, radius: float) -> void:
 	if _paused or _attack_busy or state == State.COOLDOWN:
 		return
-	# Repeated loud noise stacks cross-floor hearing heat so noise lures pull Host down/up stairs!
-	_noise_heat = minf(2.6, _noise_heat + 0.55)
-	var effective_radius := radius + _noise_heat * 5.8
 	var dist := global_position.distance_to(origin)
+	# Ignore quiet everyday sounds unless Host is practically right beside you!
+	if radius < 8.0:
+		if dist > 3.2:
+			return
+	else:
+		# Only genuinely LOUD noises (running, bumping objects, dropping/throwing, locks) stack cross-floor lure heat!
+		_noise_heat = minf(2.6, _noise_heat + 0.55)
+	var effective_radius := radius + (_noise_heat * 5.2 if radius >= 8.0 else 0.0)
 	if dist <= effective_radius:
 		var floor_diff := origin.y - global_position.y
 		_last_seen_pos = origin
 		if state != State.CHASE:
 			state = State.INVESTIGATE
-			_state_timer = 11.0 + _noise_heat * 2.5
+			_state_timer = 10.0 + _noise_heat * 2.2
 			_set_target(origin)
-			_play_anim("walking", 1.32)
+			_play_anim("walking", 0.88 + float(GameManager.host_escalation) * 0.05)
 			var now_ms := Time.get_ticks_msec()
-			if absf(floor_diff) > 1.8 and now_ms - _last_lure_msg_ms > 5500:
+			if radius >= 11.0 and absf(floor_diff) > 1.8 and now_ms - _last_lure_msg_ms > 5500:
 				_last_lure_msg_ms = now_ms
 				var dir_txt := "downstairs" if floor_diff < 0.0 else "upstairs"
 				GameManager.post_message("Loud noise! Footsteps are rushing %s to check!" % dir_txt, 3.0)
