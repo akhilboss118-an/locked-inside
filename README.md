@@ -22,11 +22,18 @@ A low-poly psychological horror escape game built with **Godot 4.7** (`GL Compat
 - **Desktop / Web:** `WASD` Move · Mouse Look (click canvas) · `E` Interact · `C` Crouch · `Shift` Sprint · `F` Flashlight · `G` Throw Bottle · `J` Case File · `Esc` Pause
 - **Mobile / Touch:** Left Virtual Joystick · Right-Side Drag Look · On-Screen Thumb Action Buttons
 
+## Downloads
+- **Play Online (Web):** https://locked-inside-game.vercel.app
+- **Windows (`.exe`) & Android (`.apk`):** https://github.com/akhilboss118-an/locked-inside/releases/tag/v1.0.0
+  - `LockedInside.exe` — Standalone Windows x86_64 build (embedded `.pck`, double-click to play)
+  - `LockedInside.apk` — Android `arm64-v8a` build (`34.3 MB`)
+
 ## Building from Source
 1. Open the project in **Godot 4.7.2**.
 2. Use the presets in `export_presets.cfg`:
-   - `Android` → `build/LockedInside.apk` (arm64-v8a debug-signed)
-   - `Web` → `build/web/index.html` (single-threaded HTML5/WebGL2)
+   - `Android` → `build/LockedInside.apk` (`arm64-v8a` debug-signed)
+   - `Web` → `build/web/index.html` (single-threaded HTML5/WebGL2, `7.8 MB` `.pck`)
+   - `Windows Desktop` → `build/LockedInside.exe` (x86_64 standalone with embedded `.pck`)
 
 ## Credits
 See [assets/CREDITS.md](assets/CREDITS.md) for CC0, MIT, CC BY 4.0, and audio attributions.
