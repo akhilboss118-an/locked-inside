@@ -4,6 +4,7 @@ class_name ItemPickup
 
 @export var item_id: String = "ev_newspaper"
 @export var pickup_id: String = ""
+var is_dropped_copy: bool = false
 var _item_data: ItemData
 var _slot: Node3D
 var _glint: MeshInstance3D
@@ -54,7 +55,9 @@ func get_prompt(_player: Node) -> String:
 	return "Pick up %s%s" % [display_label, tag]
 
 func interact(player: Node) -> void:
-	if not pickup_id.is_empty():
+	if is_dropped_copy:
+		GameManager.remove_dropped_record(item_id, global_position)
+	elif not pickup_id.is_empty():
 		GameManager.mark_pickup_collected(pickup_id)
 	if player and player.has_method("on_item_picked_up"):
 		player.on_item_picked_up(item_id)

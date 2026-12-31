@@ -100,7 +100,7 @@ func _run_tests() -> void:
 		var base_path := NavigationServer3D.map_get_path(nav_map, Vector3(0.0, 0.0, 8.2), Vector3(7.2, -3.0, -6.2), true)
 		_assert_true(base_path.size() >= 2, "Nav path connects Ground Foyer to Basement Boiler (%d pts)" % base_path.size())
 		var attic_path := NavigationServer3D.map_get_path(nav_map, Vector3(-0.6, 3.0, -6.5), Vector3(3.0, 6.0, -6.5), true)
-		_assert_true(attic_path.size() >= 2, "Nav path connects Upper Floor to Attic Vault (%d pts)" % attic_path.size())
+		_assert_true(attic_path.size() >= 4 and attic_path[attic_path.size() - 1].y > 5.5, "Nav path connects Upper Floor to Attic Vault (%d pts, end_y=%.2f)" % [attic_path.size(), attic_path[attic_path.size() - 1].y if attic_path.size() > 0 else 0.0])
 		var yard_path := NavigationServer3D.map_get_path(nav_map, Vector3(0.0, 0.0, 9.8), Vector3(0.0, 0.0, 20.2), true)
 		_assert_true(yard_path.size() >= 2, "Escape path connects Foyer to Phone Booth (%d pts)" % yard_path.size())
 
@@ -210,9 +210,35 @@ func _run_tests() -> void:
 	# 4. Verify 3-attempt catch flow & endings
 	if gm.is_connected("ending_triggered", Callable(world, "_on_ending_triggered")):
 		gm.disconnect("ending_triggered", Callable(world, "_on_ending_triggered"))
+	# Verify Evidence Bag stays SAFE across catches #1 & #2, and resets on new run!
+	gm.call("start_new_run")
+	gm.call("add_item", "ev_newspaper")
+	gm.call("add_item", "ev_photo")
 	_assert_true(bool(gm.call("register_caught")) == true, "1st catch leaves 2 attempts")
+	_assert_true((gm.get("collected_evidence") as Array).size() == 2, "Evidence stays safe in bag after 1st catch")
 	_assert_true(bool(gm.call("register_caught")) == true, "2nd catch leaves 1 attempt")
+	_assert_true((gm.get("collected_evidence") as Array).size() == 2, "Evidence stays safe in bag after 2nd catch")
 	_assert_true(bool(gm.call("register_caught")) == false, "3rd catch triggers game over")
+
+	# Verify ONE-item-in-hand rule + auto-swap drop + manual Drop button!
+	gm.call("start_new_run")
+	_assert_true((gm.get("collected_evidence") as Array).size() == 0, "New run after Game Over restores clean slate")
+	gm.call("add_item", "crowbar", 1, Vector3(0, 0.1, 0))
+	_assert_true(str(gm.call("get_held_item_id")) == "crowbar", "Right hand holds crowbar")
+	gm.call("add_item", "fuse", 1, Vector3(0, 0.1, 0))
+	_assert_true(str(gm.call("get_held_item_id")) == "fuse" and not bool(gm.call("has_item", "crowbar")), "Picking up fuse drops crowbar (1 item in hand!)")
+	_assert_true((gm.get("dropped_items") as Array).size() == 1, "Dropped crowbar recorded in world")
+	if player and player.has_method("drop_held_item"):
+		player.call("drop_held_item")
+		_assert_true(str(gm.call("get_held_item_id")) == "", "DROP button empties hand cleanly")
+
+	# Verify cross-floor noise lures Host down from Upper Floor to Ground Floor!
+	if captor:
+		captor.set("state", 0) # PATROL
+		captor.set("_noise_heat", 1.2)
+		(captor as Node3D).global_position = Vector3(-0.6, 3.0, -6.5)
+		captor.call("on_noise_heard", Vector3(0.0, 0.0, 4.0), 18.5)
+		_assert_true(int(captor.get("state")) == 1, "Cross-floor loud noise pulls Host downstairs to INVESTIGATE")
 
 	gm.call("start_new_run")
 	gm.call("add_item", "ev_newspaper")

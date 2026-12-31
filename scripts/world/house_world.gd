@@ -32,8 +32,12 @@ var _knock_timer: float = 18.0
 var _mat_floor_wood: StandardMaterial3D
 var _mat_floor_tile: StandardMaterial3D
 var _mat_floor_conc: StandardMaterial3D
+var _mat_floor_stone: StandardMaterial3D
+var _mat_floor_carpet: StandardMaterial3D
 var _mat_floor_ext: StandardMaterial3D
 var _mat_wall_int: StandardMaterial3D
+var _mat_wall_paper: StandardMaterial3D
+var _mat_wall_panel: StandardMaterial3D
 var _mat_wall_ext: StandardMaterial3D
 var _mat_wall_cell: StandardMaterial3D
 var _mat_wood_dark: StandardMaterial3D
@@ -87,6 +91,7 @@ func _ready() -> void:
 	if GameManager.power_restored:
 		_turn_on_emergency_lights()
 	GameManager.ending_triggered.connect(_on_ending_triggered)
+	GameManager.item_dropped_in_world.connect(_on_item_dropped_in_world)
 	if not GameManager.bedroom_door_opened:
 		var ch_id := GameManager.get_active_character().id
 		GameManager.post_message(StoryData.get_character_opening_thought(ch_id), 5.2)
@@ -143,13 +148,17 @@ func _spawn_gltf(path: String, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, sc
 	return inst
 
 func _init_materials() -> void:
-	_mat_floor_wood = _make_textured_mat("res://assets/textures/wood_floor.jpg", Color(0.60, 0.54, 0.48), 0.44, 0.90)
-	_mat_floor_tile = _make_textured_mat("res://assets/textures/floor_tile.jpg", Color(0.60, 0.63, 0.64), 0.50, 0.80)
-	_mat_floor_conc = _make_textured_mat("res://assets/textures/wall_concrete.jpg", Color(0.50, 0.52, 0.54), 0.36, 0.95)
-	_mat_floor_ext = _make_textured_mat("res://assets/textures/ground_grass.jpg", Color(0.40, 0.44, 0.40), 0.32, 0.98)
-	_mat_wall_int = _make_textured_mat("res://assets/textures/wall_plaster.jpg", Color(0.62, 0.58, 0.52), 0.38, 0.95)
-	_mat_wall_ext = _make_textured_mat("res://assets/textures/wall_brick.jpg", Color(0.54, 0.48, 0.46), 0.40, 0.95)
-	_mat_wall_cell = _make_textured_mat("res://assets/textures/wall_concrete.jpg", Color(0.55, 0.57, 0.60), 0.40, 0.92)
+	_mat_floor_wood = _make_textured_mat("res://assets/textures/wood_floor.jpg", Color(0.62, 0.55, 0.48), 0.44, 0.88)
+	_mat_floor_tile = _make_textured_mat("res://assets/textures/floor_tile.jpg", Color(0.62, 0.65, 0.66), 0.50, 0.78)
+	_mat_floor_conc = _make_textured_mat("res://assets/textures/wall_concrete.jpg", Color(0.52, 0.54, 0.56), 0.36, 0.94)
+	_mat_floor_stone = _make_textured_mat("res://assets/textures/floor_stone.jpg", Color(0.56, 0.56, 0.58), 0.42, 0.95)
+	_mat_floor_carpet = _make_textured_mat("res://assets/textures/floor_carpet.jpg", Color(0.46, 0.24, 0.24), 0.55, 0.98)
+	_mat_floor_ext = _make_textured_mat("res://assets/textures/ground_grass.jpg", Color(0.44, 0.50, 0.42), 0.32, 0.98)
+	_mat_wall_int = _make_textured_mat("res://assets/textures/wall_plaster.jpg", Color(0.64, 0.60, 0.54), 0.38, 0.94)
+	_mat_wall_paper = _make_textured_mat("res://assets/textures/wall_wallpaper.jpg", Color(0.60, 0.54, 0.50), 0.42, 0.92)
+	_mat_wall_panel = _make_textured_mat("res://assets/textures/wall_woodpanel.jpg", Color(0.54, 0.44, 0.36), 0.40, 0.92)
+	_mat_wall_ext = _make_textured_mat("res://assets/textures/wall_brick.jpg", Color(0.56, 0.49, 0.46), 0.40, 0.94)
+	_mat_wall_cell = _make_textured_mat("res://assets/textures/wall_concrete.jpg", Color(0.56, 0.58, 0.62), 0.40, 0.92)
 	_mat_wood_dark = PlaceholderModels.make_mat(Color(0.20, 0.14, 0.09), 0.90)
 	_mat_wood_mid = PlaceholderModels.make_mat(Color(0.35, 0.24, 0.15), 0.88)
 	_mat_metal_dark = PlaceholderModels.make_mat(Color(0.18, 0.20, 0.22), 0.60)
@@ -247,14 +256,46 @@ func _add_wall_segment(x1: float, z1: float, x2: float, z2: float, y_base: float
 		var bh := _add_solid_box(_nav_geo_root, Vector3(hole_end - hole_start, header_h, thick), posh, mat, wall_name + "_Top", true)
 		bh.rotation.y = angle_y
 
+func _add_open_guardrail(p1: Vector3, p2: Vector3, y_base: float, node_name: String) -> void:
+	## Open post-and-rail barrier WITH nav_source=true collider so Host NEVER walks into or clips over railings!
+	var diff := p2 - p1
+	var length := diff.length()
+	if length < 0.1:
+		return
+	var mid := (p1 + p2) * 0.5
+	var angle_y := atan2(-diff.z, diff.x)
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.position = Vector3(mid.x, y_base + 0.5, mid.z)
+	body.rotation.y = angle_y
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.add_to_group("nav_source")
+	var col := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(length, 1.05, 0.16)
+	col.shape = sh
+	body.add_child(col)
+	_nav_geo_root.add_child(body)
+
+	# Visual slim open rails & posts (so sightlines stay clear up & down stairs!)
+	var rail_top := PlaceholderModels.add_box(_decor_root, Vector3(length, 0.08, 0.09), Vector3(mid.x, y_base + 0.94, mid.z), _mat_wood_mid, node_name + "_Top")
+	rail_top.rotation.y = angle_y
+	var rail_mid := PlaceholderModels.add_box(_decor_root, Vector3(length, 0.06, 0.07), Vector3(mid.x, y_base + 0.50, mid.z), _mat_wood_dark, node_name + "_Mid")
+	rail_mid.rotation.y = angle_y
+	var posts := maxi(2, int(round(length / 0.85)) + 1)
+	for i in range(posts):
+		var t := float(i) / float(posts - 1)
+		var pp := p1.lerp(p2, t)
+		PlaceholderModels.add_box(_decor_root, Vector3(0.08, 0.98, 0.08), Vector3(pp.x, y_base + 0.49, pp.z), _mat_wood_dark, "%s_P%d" % [node_name, i])
+
 func _build_stair_flight(x_center: float, z_bot: float, y_bot: float, z_top: float, y_top: float, width: float, stair_name: String) -> void:
-	## Smooth structural ramp (for walking + navmesh) topped with low-poly wooden treads.
-	## Supports rising toward -Z cleanly (z_top < z_bot).
+	## Wide, smooth collision ramp topped with flush non-colliding textured treads (zero snagging!).
 	var run := z_bot - z_top
 	var rise := y_top - y_bot
 	var length := sqrt(run * run + rise * rise)
 	var angle := atan2(rise, run)
-	var thick := 0.22
+	var thick := 0.20
 	var ramp := StaticBody3D.new()
 	ramp.name = stair_name
 	ramp.add_to_group("nav_source")
@@ -267,18 +308,18 @@ func _build_stair_flight(x_center: float, z_bot: float, y_bot: float, z_top: flo
 	ramp.rotation.x = angle
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(width, thick, length)
+	shape.size = Vector3(width, thick, length + 0.16)
 	col.shape = shape
 	ramp.add_child(col)
-	PlaceholderModels.add_box(ramp, Vector3(width, thick, length), Vector3.ZERO, _mat_wood_dark, "RampMesh")
+	PlaceholderModels.add_box(ramp, Vector3(width, thick, length + 0.16), Vector3.ZERO, _mat_wood_dark, "RampMesh")
 	_nav_geo_root.add_child(ramp)
 
-	var steps := 12
+	var steps := 14
 	for i in range(steps):
 		var t := (float(i) + 0.5) / steps
 		var sz := lerpf(z_bot, z_top, t)
 		var sy := lerpf(y_bot, y_top, t)
-		PlaceholderModels.add_box(_decor_root, Vector3(width - 0.04, 0.14, (run / steps) + 0.04), Vector3(x_center, sy - 0.07, sz), _mat_wood_mid, "%s_T%d" % [stair_name, i])
+		PlaceholderModels.add_box(_decor_root, Vector3(width - 0.04, 0.09, (run / steps) + 0.05), Vector3(x_center, sy - 0.08, sz), _mat_wood_mid, "%s_T%d" % [stair_name, i])
 
 func _build_ground_and_yard() -> void:
 	# Exterior grass ground split around mansion footprint so basement stays unobstructed below Y=0!
@@ -337,8 +378,8 @@ func _build_ground_and_yard() -> void:
 	_spawn_gltf("res://assets/models/polyfork/police_barricade.glb", Vector3(15.5, 0.02, 24.5), Vector3(0, 90, 0), Vector3(1.5, 1.0, 1.0), "BarricadeE")
 
 func _build_basement() -> void:
-	# Level -1 (Y = -3.0): X=[-11..11], Z=[-12..0] — Wine Cellar, Tunnel/Cell, Boiler/Breaker
-	_add_slab_rect(-11.0, 11.0, -12.0, 0.0, BASE_Y, _mat_floor_conc, "BaseFloor")
+	# Level -1 (Y = -3.0): X=[-11..11], Z=[-12..0] — Wine Cellar, Tunnel/Cell, Boiler/Breaker (Stone floor!)
+	_add_slab_rect(-11.0, 11.0, -12.0, 0.0, BASE_Y, _mat_floor_stone, "BaseFloor")
 	_add_wall_segment(-11.0, -12.0, 11.0, -12.0, BASE_Y, WALL_H, EXT_T, _mat_wall_cell, "BaseN")
 	_add_wall_segment(-11.0, 0.0, 11.0, 0.0, BASE_Y, WALL_H, EXT_T, _mat_wall_cell, "BaseS")
 	_add_wall_segment(-11.0, -12.0, -11.0, 0.0, BASE_Y, WALL_H, EXT_T, _mat_wall_cell, "BaseW")
@@ -350,10 +391,13 @@ func _build_basement() -> void:
 	_add_wall_segment(3.0, -6.0, 3.0, 0.0, BASE_Y, WALL_H, INT_T, _mat_wall_cell, "BaseDivE2", 3.0, DOOR_W, DOOR_H)
 
 func _build_ground_floor() -> void:
-	# Floor 0 slab with exact stairwell hole down to Basement: X=[4.2..6.2], Z=[-11.6..-6.5]
-	_add_slab_with_hole(-11.0, 11.0, -12.0, 12.0, 4.2, 6.2, -11.6, -6.5, 0.0, _mat_floor_wood, "Floor1")
-	# Visual tile overlay for Kitchen & Bathroom & Utility
+	# Floor 0 slab with wide, wall-cleared Basement stairwell cutout: X=[5.2..7.2], Z=[-9.8..-4.8]
+	_add_slab_with_hole(-11.0, 11.0, -12.0, 12.0, 5.2, 7.2, -9.8, -4.8, 0.0, _mat_floor_wood, "Floor1")
+	# Visual tile & carpet overlays for distinct room identity
 	PlaceholderModels.add_box(_decor_root, Vector3(6.8, 0.02, 13.8), Vector3(7.5, 0.006, 5.0), _mat_floor_tile, "KitchenTileOverlay")
+	PlaceholderModels.add_box(_decor_root, Vector3(5.2, 0.015, 5.8), Vector3(-7.6, 0.008, 7.8), _mat_floor_carpet, "LivingRug")
+	PlaceholderModels.add_box(_decor_root, Vector3(3.2, 0.015, 6.2), Vector3(-0.6, 0.008, 8.2), _mat_floor_carpet, "FoyerRunner")
+	PlaceholderModels.add_box(_decor_root, Vector3(4.6, 0.015, 3.0), Vector3(0.0, 0.008, 13.8), _mat_floor_stone, "PorchStone")
 	# Exterior walls (Y = 0..2.8)
 	_add_wall_segment(-11.0, -12.0, 11.0, -12.0, 0.0, WALL_H, EXT_T, _mat_wall_ext, "ExtN_G")
 	_add_wall_segment(-11.0, -12.0, -11.0, 12.0, 0.0, WALL_H, EXT_T, _mat_wall_ext, "ExtW_G")
@@ -380,10 +424,10 @@ func _build_ground_floor() -> void:
 	_add_wall_segment(-4.0, 4.0, 4.0, 4.0, 0.0, WALL_H, INT_T, _mat_wall_int, "G_FoyHall", 2.6, 2.2, DOOR_H)
 	_add_wall_segment(-4.0, -4.0, 4.0, -4.0, 0.0, WALL_H, INT_T, _mat_wall_cell, "G_HoldWall", 2.6, DOOR_W, DOOR_H)
 
-	# Guardrail around Basement stairwell edges (keep South entry Z=-6.5 open!)
-	_add_solid_box(_nav_geo_root, Vector3(0.14, 1.0, 5.1), Vector3(4.15, 0.5, -9.05), _mat_wood_dark, "BRailW", false)
-	_add_solid_box(_nav_geo_root, Vector3(0.14, 1.0, 5.1), Vector3(6.25, 0.5, -9.05), _mat_wood_dark, "BRailE", false)
-	_add_solid_box(_nav_geo_root, Vector3(2.2, 1.0, 0.14), Vector3(5.2, 0.5, -11.65), _mat_wood_dark, "BRailN", false)
+	# Open post-and-rail guardrails WITH nav_source=true (keep South entry Z=-4.8 open!)
+	_add_open_guardrail(Vector3(5.12, 0.0, -9.8), Vector3(5.12, 0.0, -4.8), 0.0, "BRailW")
+	_add_open_guardrail(Vector3(7.28, 0.0, -9.8), Vector3(7.28, 0.0, -4.8), 0.0, "BRailE")
+	_add_open_guardrail(Vector3(5.12, 0.0, -9.88), Vector3(7.28, 0.0, -9.88), 0.0, "BRailN")
 
 	# Porch roof, pillars & boarded windows
 	PlaceholderModels.add_box(_decor_root, Vector3(5.4, 0.18, 2.8), Vector3(0, 2.72, 13.3), _mat_wall_ext, "PorchRoof")
@@ -395,84 +439,83 @@ func _build_ground_floor() -> void:
 		PlaceholderModels.add_box(_decor_root, Vector3(2.0, 0.16, 0.08), Vector3(wx, 1.30, 12.25), _mat_wood_mid, "WinB2")
 
 func _build_upper_floor() -> void:
-	# Floor 1 slab with exact Main Stairwell cutout: X=[1.4..3.4], Z=[-3.0..2.6]
-	_add_slab_with_hole(-11.0, 11.0, -12.0, 12.0, 1.4, 3.4, -3.0, 2.6, FLOOR2_Y, _mat_floor_wood, "Floor2")
+	# Floor 1 slab with wide, wall-cleared Main Stairwell cutout: X=[0.8..2.8], Z=[-2.6..2.2] (carpeted!)
+	_add_slab_with_hole(-11.0, 11.0, -12.0, 12.0, 0.8, 2.8, -2.6, 2.2, FLOOR2_Y, _mat_floor_carpet, "Floor2")
 	# Exterior walls (Y = 3.0..5.8)
 	_add_wall_segment(-11.0, -12.0, 11.0, -12.0, FLOOR2_Y, WALL_H, EXT_T, _mat_wall_ext, "ExtN_U")
 	_add_wall_segment(-11.0, -12.0, -11.0, 12.0, FLOOR2_Y, WALL_H, EXT_T, _mat_wall_ext, "ExtW_U")
 	_add_wall_segment(11.0, -12.0, 11.0, 12.0, FLOOR2_Y, WALL_H, EXT_T, _mat_wall_ext, "ExtE_U")
 	_add_wall_segment(-11.0, 12.0, 11.0, 12.0, FLOOR2_Y, WALL_H, EXT_T, _mat_wall_ext, "ExtS_U")
 
-	# Spine West (X = -4.0): Master (-7.5), Gallery (0.0), Study (+7.5)
-	_add_wall_segment(-4.0, -12.0, -4.0, -3.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_int, "U_SpW1", 4.5, DOOR_W, DOOR_H)
-	_add_wall_segment(-4.0, -3.0, -4.0, 3.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_int, "U_SpW2", 3.0, DOOR_W, DOOR_H)
-	_add_wall_segment(-4.0, 3.0, -4.0, 12.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_int, "U_SpW3", 4.5, DOOR_W, DOOR_H)
-	# Spine East (X = +4.0): Kid's (-8.0), Archive (-0.5), Guest (+7.5)
-	_add_wall_segment(4.0, -12.0, 4.0, -4.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_int, "U_SpE1", 4.0, DOOR_W, DOOR_H)
-	_add_wall_segment(4.0, -4.0, 4.0, 3.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_int, "U_SpE2", 3.5, DOOR_W, DOOR_H)
-	_add_wall_segment(4.0, 3.0, 4.0, 12.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_int, "U_SpE3", 4.5, DOOR_W, DOOR_H)
+	# Spine West (X = -4.0) — Vintage Wallpaper walls!
+	_add_wall_segment(-4.0, -12.0, -4.0, -3.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_paper, "U_SpW1", 4.5, DOOR_W, DOOR_H)
+	_add_wall_segment(-4.0, -3.0, -4.0, 3.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_paper, "U_SpW2", 3.0, DOOR_W, DOOR_H)
+	_add_wall_segment(-4.0, 3.0, -4.0, 12.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_paper, "U_SpW3", 4.5, DOOR_W, DOOR_H)
+	# Spine East (X = +4.0)
+	_add_wall_segment(4.0, -12.0, 4.0, -4.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_paper, "U_SpE1", 4.0, DOOR_W, DOOR_H)
+	_add_wall_segment(4.0, -4.0, 4.0, 3.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_paper, "U_SpE2", 3.5, DOOR_W, DOOR_H)
+	_add_wall_segment(4.0, 3.0, 4.0, 12.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_paper, "U_SpE3", 4.5, DOOR_W, DOOR_H)
 	# Wing cross-walls (full upstairs loops!)
-	_add_wall_segment(-11.0, -3.0, -4.0, -3.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_int, "U_MastGal", 3.5, DOOR_W, DOOR_H)
-	_add_wall_segment(-11.0, 3.0, -4.0, 3.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_int, "U_GalStud", 3.5, DOOR_W, DOOR_H)
-	_add_wall_segment(4.0, -4.0, 11.0, -4.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_int, "U_KidArch", 3.5, DOOR_W, DOOR_H)
-	_add_wall_segment(4.0, 3.0, 11.0, 3.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_int, "U_ArchGuest", 3.5, DOOR_W, DOOR_H)
+	_add_wall_segment(-11.0, -3.0, -4.0, -3.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_paper, "U_MastGal", 3.5, DOOR_W, DOOR_H)
+	_add_wall_segment(-11.0, 3.0, -4.0, 3.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_paper, "U_GalStud", 3.5, DOOR_W, DOOR_H)
+	_add_wall_segment(4.0, -4.0, 11.0, -4.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_paper, "U_KidArch", 3.5, DOOR_W, DOOR_H)
+	_add_wall_segment(4.0, 3.0, 11.0, 3.0, FLOOR2_Y, WALL_H, INT_T, _mat_wall_paper, "U_ArchGuest", 3.5, DOOR_W, DOOR_H)
 
-	# Guardrails around Main Stairwell hole (keep North landing Z=-3.0 open!)
-	_add_solid_box(_nav_geo_root, Vector3(0.14, 1.0, 5.6), Vector3(1.36, FLOOR2_Y + 0.5, -0.2), _mat_wood_dark, "MRailW", false)
-	_add_solid_box(_nav_geo_root, Vector3(0.14, 1.0, 5.6), Vector3(3.44, FLOOR2_Y + 0.5, -0.2), _mat_wood_dark, "MRailE", false)
-	_add_solid_box(_nav_geo_root, Vector3(2.15, 1.0, 0.14), Vector3(2.4, FLOOR2_Y + 0.5, 2.64), _mat_wood_dark, "MRailS", false)
+	# Open post-and-rail guardrails WITH nav_source=true (keep North landing Z=-2.6 open!)
+	_add_open_guardrail(Vector3(0.72, 0.0, -2.6), Vector3(0.72, 0.0, 2.2), FLOOR2_Y, "MRailW")
+	_add_open_guardrail(Vector3(2.88, 0.0, -2.6), Vector3(2.88, 0.0, 2.2), FLOOR2_Y, "MRailE")
+	_add_open_guardrail(Vector3(0.72, 0.0, 2.28), Vector3(2.88, 0.0, 2.28), FLOOR2_Y, "MRailS")
 
 func _build_attic_floor() -> void:
-	# Level 2 Attic Loft (Y = 6.0): X=[-8.5..8.5], Z=[-9.5..5.5] with Attic Stair hole X=[-3.6..-1.6], Z=[-3.0..2.6]
-	_add_slab_with_hole(-8.5, 8.5, -9.5, 5.5, -3.6, -1.6, -3.0, 2.6, ATTIC_Y, _mat_floor_wood, "Attic")
+	# Level 2 Attic Loft (Y = 6.0): Timber paneling! Mirror-symmetric stairwell hole: X=[-2.8..-0.8], Z=[-2.6..2.2]
+	_add_slab_with_hole(-8.5, 8.5, -9.5, 5.5, -2.8, -0.8, -2.6, 2.2, ATTIC_Y, _mat_wall_panel, "Attic")
 	# Watertight Upper Floor ceiling rim covering outer walls [-11.2..11.2, -12.2..12.2] so zero sky leaks!
-	_add_slab_rect(-11.2, -8.5, -12.2, 12.2, ATTIC_Y, _mat_wall_int, "UpperCeilW", false)
-	_add_slab_rect(8.5, 11.2, -12.2, 12.2, ATTIC_Y, _mat_wall_int, "UpperCeilE", false)
-	_add_slab_rect(-8.5, 8.5, -12.2, -9.5, ATTIC_Y, _mat_wall_int, "UpperCeilN", false)
-	_add_slab_rect(-8.5, 8.5, 5.5, 12.2, ATTIC_Y, _mat_wall_int, "UpperCeilS", false)
+	_add_slab_rect(-11.2, -8.5, -12.2, 12.2, ATTIC_Y, _mat_wall_panel, "UpperCeilW", false)
+	_add_slab_rect(8.5, 11.2, -12.2, 12.2, ATTIC_Y, _mat_wall_panel, "UpperCeilE", false)
+	_add_slab_rect(-8.5, 8.5, -12.2, -9.5, ATTIC_Y, _mat_wall_panel, "UpperCeilN", false)
+	_add_slab_rect(-8.5, 8.5, 5.5, 12.2, ATTIC_Y, _mat_wall_panel, "UpperCeilS", false)
 	# Upper Floor ceiling outer cap / Attic walls + Roof
 	_add_solid_box(_decor_root, Vector3(22.8, 0.25, 24.8), Vector3(0.0, ATTIC_Y + WALL_H + 0.125, 0.0), _mat_wall_ext, "MansionRoof", false)
-	_add_wall_segment(-8.5, -9.5, 8.5, -9.5, ATTIC_Y, WALL_H, EXT_T, _mat_wall_ext, "AttN")
-	_add_wall_segment(-8.5, 5.5, 8.5, 5.5, ATTIC_Y, WALL_H, EXT_T, _mat_wall_ext, "AttS")
-	_add_wall_segment(-8.5, -9.5, -8.5, 5.5, ATTIC_Y, WALL_H, EXT_T, _mat_wall_ext, "AttW")
-	_add_wall_segment(8.5, -9.5, 8.5, 5.5, ATTIC_Y, WALL_H, EXT_T, _mat_wall_ext, "AttE")
-	# Hidden Loft Vault divider with wide loop doorways
-	_add_wall_segment(-8.5, -3.5, 8.5, -3.5, ATTIC_Y, WALL_H, INT_T, _mat_wall_int, "AttDiv", 4.5, DOOR_W, DOOR_H)
-	# Guardrails around Attic Stair hole (keep North landing Z=-3.0 open!)
-	_add_solid_box(_nav_geo_root, Vector3(0.14, 1.0, 5.6), Vector3(-3.65, ATTIC_Y + 0.5, -0.2), _mat_wood_dark, "ARailW", false)
-	_add_solid_box(_nav_geo_root, Vector3(0.14, 1.0, 5.6), Vector3(-1.55, ATTIC_Y + 0.5, -0.2), _mat_wood_dark, "ARailE", false)
-	_add_solid_box(_nav_geo_root, Vector3(2.15, 1.0, 0.14), Vector3(-2.6, ATTIC_Y + 0.5, 2.64), _mat_wood_dark, "ARailS", false)
+	_add_wall_segment(-8.5, -9.5, 8.5, -9.5, ATTIC_Y, WALL_H, EXT_T, _mat_wall_panel, "AttN")
+	_add_wall_segment(-8.5, 5.5, 8.5, 5.5, ATTIC_Y, WALL_H, EXT_T, _mat_wall_panel, "AttS")
+	_add_wall_segment(-8.5, -9.5, -8.5, 5.5, ATTIC_Y, WALL_H, EXT_T, _mat_wall_panel, "AttW")
+	_add_wall_segment(8.5, -9.5, 8.5, 5.5, ATTIC_Y, WALL_H, EXT_T, _mat_wall_panel, "AttE")
+	# Hidden Loft Vault divider pushed north to Z=-4.9 for a huge 2.3m Attic stair landing! Doorway centered straight ahead at X=-1.8!
+	_add_wall_segment(-8.5, -4.9, 8.5, -4.9, ATTIC_Y, WALL_H, INT_T, _mat_wall_panel, "AttDiv", 6.7, 2.0, DOOR_H)
+	# Open post-and-rail guardrails WITH nav_source=true (keep North landing Z=-2.6 open!)
+	_add_open_guardrail(Vector3(-2.96, 0.0, -2.6), Vector3(-2.96, 0.0, 2.2), ATTIC_Y, "ARailW")
+	_add_open_guardrail(Vector3(-0.64, 0.0, -2.6), Vector3(-0.64, 0.0, 2.2), ATTIC_Y, "ARailE")
+	_add_open_guardrail(Vector3(-2.96, 0.0, 2.28), Vector3(-0.64, 0.0, 2.28), ATTIC_Y, "ARailS")
 
 func _build_all_stairs() -> void:
-	# 1. Basement (-3.0) -> Ground (0.0): X=5.2, Z=-11.5 (bottom) -> Z=-6.5 (top) -- wait! Rise goes UP toward +Z!
-	# Reuse helper symmetrically by walking UP from Z=-11.5 (-3.0) to Z=-6.5 (0.0) via rotated ramp:
+	# 1. Basement (-3.0) -> Ground (0.0): X=6.2, Z=-9.8 (bottom, 2.2m clear of north wall!) -> Z=-4.8 (top)
 	var run := 5.0
 	var rise := 3.0
 	var length := sqrt(run * run + rise * rise)
 	var angle := atan2(rise, run)
-	var thick := 0.22
+	var thick := 0.20
 	var bramp := StaticBody3D.new()
 	bramp.name = "StairBasement"
 	bramp.add_to_group("nav_source")
 	bramp.collision_layer = 1
-	bramp.position = Vector3(5.2, -rise * 0.5 - cos(angle) * (thick * 0.5), -9.0 + sin(angle) * (thick * 0.5))
-	bramp.rotation.x = -angle # local +Z rises UP toward Ground Floor at Z=-6.5!
+	bramp.position = Vector3(6.2, -rise * 0.5 - cos(angle) * (thick * 0.5), -7.3 + sin(angle) * (thick * 0.5))
+	bramp.rotation.x = -angle # local +Z rises UP toward Ground Floor at Z=-4.8!
 	var bcol := CollisionShape3D.new()
 	var bsh := BoxShape3D.new()
-	bsh.size = Vector3(1.88, thick, length)
+	bsh.size = Vector3(1.86, thick, length + 0.16)
 	bcol.shape = bsh
 	bramp.add_child(bcol)
-	PlaceholderModels.add_box(bramp, Vector3(1.88, thick, length), Vector3.ZERO, _mat_floor_conc, "BRampMesh")
+	PlaceholderModels.add_box(bramp, Vector3(1.86, thick, length + 0.16), Vector3.ZERO, _mat_floor_stone, "BRampMesh")
 	_nav_geo_root.add_child(bramp)
-	for i in range(12):
-		var t := (float(i) + 0.5) / 12.0
-		PlaceholderModels.add_box(_decor_root, Vector3(1.84, 0.14, 0.45), Vector3(5.2, lerpf(-3.0, 0.0, t) - 0.07, lerpf(-11.5, -6.5, t)), _mat_wall_cell, "BStep%d" % i)
+	for i in range(14):
+		var t := (float(i) + 0.5) / 14.0
+		PlaceholderModels.add_box(_decor_root, Vector3(1.82, 0.09, 0.40), Vector3(6.2, lerpf(-3.0, 0.0, t) - 0.08, lerpf(-9.8, -4.8, t)), _mat_floor_conc, "BStep%d" % i)
 
-	# 2. Ground (0.0) -> Upper Floor (3.0): X=2.4, Z=+2.55 -> Z=-2.95
-	_build_stair_flight(2.4, 2.55, 0.0, -2.95, FLOOR2_Y, 1.88, "StairMain")
+	# 2. Ground (0.0) -> Upper Floor (3.0): X=1.8, Z=+2.2 -> Z=-2.6 (wide open landings & clear of walls!)
+	_build_stair_flight(1.8, 2.2, 0.0, -2.6, FLOOR2_Y, 1.86, "StairMain")
 
-	# 3. Upper Floor (3.0) -> Attic Loft (6.0): X=-2.6, Z=+2.55 -> Z=-2.95
-	_build_stair_flight(-2.6, 2.55, FLOOR2_Y, -2.95, ATTIC_Y, 1.88, "StairAttic")
+	# 3. Upper Floor (3.0) -> Attic Loft (6.0): X=-1.8, Z=+2.2 -> Z=-2.6 (mirror-symmetric, 1.6m bridge!)
+	_build_stair_flight(-1.8, 2.2, FLOOR2_Y, -2.6, ATTIC_Y, 1.86, "StairAttic")
 
 func _spawn_door(pos: Vector3, yaw_deg: float, kind: DoorInteractable.DoorKind, width: float = DOOR_W, open_angle: float = 95.0, starts_open: bool = false) -> DoorInteractable:
 	var d := DoorInteractable.new()
@@ -571,11 +614,11 @@ func _build_furniture_and_props() -> void:
 	# Central Back Hall sideboard holding Evidence #2 (Old Photograph) cleanly outside bedroom!
 	_add_col_only(Vector3(0.55, 0.85, 1.55), Vector3(-3.45, 0.425, -2.6), "SideboardCol")
 	_spawn_gltf("res://assets/models/polyfork/sideboard.glb", Vector3(-3.45, 0.0, -2.6), Vector3(0, 90, 0), Vector3.ONE, "Sideboard")
-	# Basement Props (Wine Cellar & Boiler Workbench)
-	_add_col_only(Vector3(2.0, 0.90, 0.68), Vector3(7.4, BASE_Y + 0.45, -9.2), "WorkbenchCol")
-	_spawn_gltf("res://assets/models/polyfork/workbench.glb", Vector3(7.4, BASE_Y, -9.2), Vector3.ZERO, Vector3.ONE, "Workbench")
-	_spawn_gltf("res://assets/models/polyfork/wrench.glb", Vector3(7.05, BASE_Y + 0.90, -9.15), Vector3(0, 28, 0), Vector3.ONE * 2.1, "BenchWrench")
-	_spawn_gltf("res://assets/models/polyfork/hammer.glb", Vector3(7.82, BASE_Y + 0.90, -9.18), Vector3(90, -18, 0), Vector3.ONE * 1.35, "BenchHammer")
+	# Basement Props (Wine Cellar & Boiler Workbench shifted cleanly away from new Basement Stair!)
+	_add_col_only(Vector3(2.0, 0.90, 0.68), Vector3(9.6, BASE_Y + 0.45, -9.6), "WorkbenchCol")
+	_spawn_gltf("res://assets/models/polyfork/workbench.glb", Vector3(9.6, BASE_Y, -9.6), Vector3.ZERO, Vector3.ONE, "Workbench")
+	_spawn_gltf("res://assets/models/polyfork/wrench.glb", Vector3(9.25, BASE_Y + 0.90, -9.55), Vector3(0, 28, 0), Vector3.ONE * 2.1, "BenchWrench")
+	_spawn_gltf("res://assets/models/polyfork/hammer.glb", Vector3(10.02, BASE_Y + 0.90, -9.58), Vector3(90, -18, 0), Vector3.ONE * 1.35, "BenchHammer")
 	_add_col_only(Vector3(0.84, 0.84, 0.84), Vector3(8.8, BASE_Y + 0.42, -3.2), "CrateBaseUtilCol")
 	_spawn_gltf("res://assets/models/polyfork/wooden_crate.glb", Vector3(8.8, BASE_Y, -3.2), Vector3(0, 14, 0), Vector3.ONE * 1.4, "CrateBaseUtil")
 	_add_col_only(Vector3(0.84, 0.84, 0.84), Vector3(-6.2, BASE_Y + 0.42, -8.2), "CellarCrateCol")
@@ -631,6 +674,14 @@ func _build_puzzles_and_items() -> void:
 	_spawn_pickup("bottle", Vector3(9.4, 0.02, -0.6), "bot_bath")
 	_spawn_pickup("bottle", Vector3(7.6, FLOOR2_Y + 0.85, -0.5), "bot_archive")
 	_spawn_pickup("bottle", Vector3(-4.2, ATTIC_Y + 0.52, -6.8), "bot_attic")
+
+	# Restore any physical items previously dropped onto the floor during a saved run!
+	for di in GameManager.dropped_items:
+		var dp := ItemPickup.new()
+		dp.is_dropped_copy = true
+		dp.setup_item(str(di.get("id", "crowbar")), "")
+		dp.position = Vector3(float(di.get("x", 0.0)), float(di.get("y", 0.05)), float(di.get("z", 0.0)))
+		_interact_root.add_child(dp)
 
 	# Fuse Box in BASEMENT Boiler Room (east wall X = +10.65)
 	var fb := FuseBox.new()
@@ -728,10 +779,11 @@ func _bake_navmesh() -> void:
 	nav_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nav_mesh.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_EXPLICIT
 	nav_mesh.geometry_source_group_name = &"nav_source"
+	# Exact voxel multiple of cell_size=0.25 (zero quantization warning!)
 	nav_mesh.agent_radius = 0.50
 	nav_mesh.agent_height = 2.00
 	nav_mesh.agent_max_climb = 0.50
-	nav_mesh.agent_max_slope = 45.0
+	nav_mesh.agent_max_slope = 50.0
 	nav_mesh.cell_size = 0.25
 	nav_mesh.cell_height = 0.25
 	_nav_region.navigation_mesh = nav_mesh
@@ -763,13 +815,14 @@ func _spawn_actors() -> void:
 		Vector3(7.5, FLOOR2_Y, 7.5),
 		Vector3(7.5, FLOOR2_Y, -0.5),
 		Vector3(7.5, FLOOR2_Y, -8.0),
-		# Attic Loft
-		Vector3(-2.6, ATTIC_Y, -4.5),
+		# Attic Loft (landing at Z=-3.7, straight through Vault door at Z=-4.9!)
+		Vector3(-1.8, ATTIC_Y, -3.7),
+		Vector3(-1.8, ATTIC_Y, -6.5),
 		Vector3(3.0, ATTIC_Y, -6.5),
 		Vector3(3.0, ATTIC_Y, 1.5),
-		Vector3(-2.6, ATTIC_Y, -4.0),
+		Vector3(-1.8, ATTIC_Y, -3.7),
 		# Back down to Ground Floor
-		Vector3(2.4, 0.0, 3.2),
+		Vector3(1.8, 0.0, 3.0),
 		Vector3(-1.4, 0.0, 8.2),
 		Vector3(-7.5, 0.0, 7.5),
 		Vector3(-7.5, 0.0, -0.5),
@@ -777,9 +830,9 @@ func _spawn_actors() -> void:
 		Vector3(-1.4, 0.0, -7.5),
 		Vector3(7.5, 0.0, 7.5),
 		Vector3(7.5, 0.0, 0.5),
-		Vector3(5.2, 0.0, -5.8),
+		Vector3(6.2, 0.0, -3.8),
 		# Down into Basement!
-		Vector3(7.2, BASE_Y, -6.2),
+		Vector3(6.2, BASE_Y, -10.8),
 		Vector3(0.0, BASE_Y, -3.5),
 		Vector3(-7.5, BASE_Y, -3.5),
 		Vector3(-7.5, BASE_Y, -8.5),
@@ -814,6 +867,13 @@ func _on_player_caught() -> void:
 	_captor.reset_to_patrol(3.4)
 	GameManager.post_message("He caught you! You woke up back in the bedroom (%d/%d chances left)." % [GameManager.attempts_left, GameManager.MAX_ATTEMPTS], 4.2)
 	GameManager.auto_save(_player)
+
+func _on_item_dropped_in_world(item_id: String, world_pos: Vector3) -> void:
+	var dp := ItemPickup.new()
+	dp.is_dropped_copy = true
+	dp.setup_item(item_id, "")
+	dp.position = world_pos
+	_interact_root.add_child(dp)
 
 func _on_ending_triggered(_ending_id: String) -> void:
 	get_tree().paused = false

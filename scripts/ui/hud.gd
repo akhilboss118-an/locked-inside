@@ -11,6 +11,7 @@ signal pause_toggled(is_paused: bool)
 @onready var prompt_label: Label = %PromptLabel
 @onready var interact_btn: Button = %InteractBtn
 @onready var throw_btn: Button = %ThrowBtn
+@onready var drop_btn: Button = %DropBtn
 @onready var stamina_bar: ProgressBar = %StaminaBar
 @onready var battery_bar: ProgressBar = %BatteryBar
 @onready var joy_base: Control = %JoyBase
@@ -247,15 +248,12 @@ func _refresh_hud() -> void:
 	_last_squad_text = "%s (%s)  |  Chances: %d/%d" % [c.display_name, c.trait_name, GameManager.attempts_left, GameManager.MAX_ATTEMPTS]
 	squad_label.text = _last_squad_text
 	if _inv_label:
-		if GameManager.inventory.is_empty():
-			_inv_label.text = "Bag: Empty"
-		else:
-			var parts: Array[String] = []
-			for k in GameManager.inventory.keys():
-				var it := RosterCatalog.make_item(str(k))
-				var cnt := int(GameManager.inventory[k])
-				parts.append("%s%s" % [it.display_name, (" x%d" % cnt if cnt > 1 else "")])
-			_inv_label.text = "Bag: " + "  •  ".join(parts)
+		var held := GameManager.get_held_item_id()
+		var hand_txt := RosterCatalog.make_item(held).display_name if not held.is_empty() else "Empty"
+		_inv_label.text = "Hand: %s   |   Evidence Bag: %d/%d (Safe)" % [hand_txt, GameManager.collected_evidence.size(), GameManager.TOTAL_EVIDENCE_COUNT]
+	if drop_btn:
+		drop_btn.disabled = GameManager.get_held_item_id().is_empty()
+		drop_btn.modulate = Color(1.0, 0.86, 0.50) if not drop_btn.disabled else Color(0.65, 0.65, 0.70, 0.70)
 	throw_btn.text = "THROW (%d)" % GameManager.get_item_count("bottle")
 
 func _show_message(text: String, duration: float) -> void:
@@ -300,6 +298,10 @@ func _on_flashlight_pressed() -> void:
 func _on_throw_pressed() -> void:
 	if _player:
 		_player.throw_distraction()
+
+func _on_drop_pressed() -> void:
+	if _player:
+		_player.drop_held_item()
 
 func _on_journal_btn_pressed() -> void:
 	_toggle_journal()

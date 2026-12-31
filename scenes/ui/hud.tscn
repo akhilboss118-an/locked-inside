@@ -264,11 +264,12 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 15
 text = "THROW (0)"
 
-[node name="SwitchBtn" type="Button" parent="ActionPad"]
+[node name="DropBtn" type="Button" parent="ActionPad"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(106, 68)
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "CASE [J]"
+text = "DROP [X]"
 
 [node name="JournalPanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
@@ -457,7 +458,7 @@ text = "EXIT"
 [connection signal="pressed" from="ActionPad/CrouchBtn" to="." method="_on_crouch_pressed"]
 [connection signal="pressed" from="ActionPad/LightBtn" to="." method="_on_flashlight_pressed"]
 [connection signal="pressed" from="ActionPad/ThrowBtn" to="." method="_on_throw_pressed"]
-[connection signal="pressed" from="ActionPad/SwitchBtn" to="." method="_on_journal_btn_pressed"]
+[connection signal="pressed" from="ActionPad/DropBtn" to="." method="_on_drop_pressed"]
 [connection signal="pressed" from="JournalPanel/VBox/CloseBtn" to="." method="_toggle_journal"]
 [connection signal="pressed" from="PausePanel/VBox/ResumeBtn" to="." method="_on_resume_pressed"]
 [connection signal="pressed" from="PausePanel/VBox/MenuBtn" to="." method="_on_menu_pressed"]

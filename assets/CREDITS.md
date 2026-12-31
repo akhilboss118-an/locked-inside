@@ -12,4 +12,4 @@ All external assets integrated into **Locked Inside** are free **CC0** or **MIT*
 - **Kenney Starter Kit City Builder** (`assets/models/city/`) — Roads, lightposts, pavements, buildings, grass/trees, MIT / CC0
 - **Game Menu Kit Lite** (`assets/ui/fonts/Rajdhani-*.ttf`, `assets/ui/shaders/menu_kit_blur.gdshader`) — Godot Asset Library #5508, MIT / OFL
 - **Font Pack** (`assets/ui/fonts/Oswald.ttf`, `ADMono.ttf`, `PFAgoraSlabPro.ttf`) — Godot Asset Library #4820, MIT
-- **ambientCG PBR Color Maps (downscaled to 512x512)** (`assets/textures/`) — `Asphalt033`, `WoodFloor051`, `Plaster001`, `Concrete034`, `Bricks075A`, `Tiles074`, `Grass005`, CC0
+- **ambientCG PBR Color Maps (downscaled to 512x512)** (`assets/textures/`) — `Asphalt033`, `WoodFloor051`, `Plaster001`, `Concrete034`, `Bricks075A`, `Tiles074`, `Grass005`, `Wallpaper001A`, `WoodSiding005`, `Fabric030`, `PavingStones092`, CC0

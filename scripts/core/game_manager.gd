@@ -7,6 +7,7 @@ signal state_updated
 signal message_posted(text: String, duration: float)
 signal discovery_triggered(title: String, history: String, personal: String, host_reaction: String)
 signal host_alert_event(event_tag: String, pos: Vector3, escalation_bump: int)
+signal item_dropped_in_world(item_id: String, world_pos: Vector3)
 signal ending_triggered(ending_id: String)
 
 const TOTAL_EVIDENCE_COUNT := 4
@@ -16,7 +17,9 @@ var selected_character_id: String = "ananya"
 var attempts_left: int = MAX_ATTEMPTS
 
 var inventory: Dictionary = {}
-var collected_evidence: Array[String] = []
+var held_item_id: String = "" # ONLY ONE physical tool/bottle held in hand at a time!
+var dropped_items: Array[Dictionary] = [] # [{id, x, y, z}] persisted across Continue Game
+var collected_evidence: Array[String] = [] # Safely stored in Evidence Bag (kept across catches #1 & #2!)
 var collected_pickup_ids: Array[String] = []
 var discovered_whispers: Array[String] = []
 var tutorial_done: Dictionary = {}
@@ -54,6 +57,8 @@ func start_new_run() -> void:
 	_rng_randomize_code()
 	attempts_left = MAX_ATTEMPTS
 	inventory.clear()
+	held_item_id = ""
+	dropped_items.clear()
 	collected_evidence.clear()
 	collected_pickup_ids.clear()
 	discovered_whispers.clear()
@@ -85,6 +90,13 @@ func restore_from_save(data: Dictionary) -> void:
 	if inv_raw is Dictionary:
 		for k in inv_raw.keys():
 			inventory[str(k)] = int(inv_raw[k])
+	held_item_id = str(data.get("held_item_id", ""))
+	if held_item_id.is_empty() and not inventory.is_empty():
+		held_item_id = str(inventory.keys()[0])
+	dropped_items.clear()
+	for di in data.get("dropped_items", []):
+		if di is Dictionary:
+			dropped_items.append(di)
 
 	collected_evidence.clear()
 	for e in data.get("collected_evidence", []):
@@ -140,14 +152,43 @@ func get_active_character() -> CharacterData:
 	return RosterCatalog.get_character_by_id(selected_character_id)
 
 func has_item(item_id: String) -> bool:
-	return int(inventory.get(item_id, 0)) > 0
+	return held_item_id == item_id or int(inventory.get(item_id, 0)) > 0
 
 func get_item_count(item_id: String) -> int:
-	return int(inventory.get(item_id, 0))
+	return 1 if held_item_id == item_id else int(inventory.get(item_id, 0))
+
+func get_held_item_id() -> String:
+	return held_item_id
+
+func drop_held_item(drop_pos: Vector3, silent: bool = false) -> String:
+	if held_item_id.is_empty():
+		return ""
+	var dropped := held_item_id
+	held_item_id = ""
+	inventory.clear()
+	dropped_items.append({"id": dropped, "x": drop_pos.x, "y": drop_pos.y, "z": drop_pos.z})
+	item_dropped_in_world.emit(dropped, drop_pos)
+	if not silent:
+		var d := RosterCatalog.make_item(dropped)
+		post_message("Dropped %s! The loud clatter echoed through the house..." % d.display_name, 2.8)
+		AudioManager.play_sfx("locked", -4.0, 0.72)
+	state_updated.emit()
+	auto_save(get_tree().get_first_node_in_group("player") as Node3D)
+	return dropped
+
+func remove_dropped_record(item_id: String, pos: Vector3) -> void:
+	for i in range(dropped_items.size() - 1, -1, -1):
+		var di: Dictionary = dropped_items[i]
+		if str(di.get("id", "")) == item_id:
+			var p := Vector3(float(di.get("x", 0.0)), float(di.get("y", 0.0)), float(di.get("z", 0.0)))
+			if p.distance_to(pos) < 0.8:
+				dropped_items.remove_at(i)
+				return
 
 func add_item(item_id: String, amount: int = 1, world_pos: Vector3 = Vector3.ZERO) -> void:
 	var data := RosterCatalog.make_item(item_id)
 	if data.item_type == ItemData.ItemType.EVIDENCE:
+		# Evidences ALWAYS go safely into your Evidence Bag (never occupy hand, never lost on catch #1/#2)!
 		if not collected_evidence.has(item_id):
 			collected_evidence.append(item_id)
 			host_escalation = mini(4, host_escalation + 1)
@@ -158,8 +199,18 @@ func add_item(item_id: String, amount: int = 1, world_pos: Vector3 = Vector3.ZER
 		if item_id == "ev_recorder":
 			AudioManager.play_voice("vo_tape_confession", -0.5)
 	else:
-		inventory[item_id] = int(inventory.get(item_id, 0)) + amount
-		# Connected escape plan pickup guidance!
+		# One-item-in-hand rule: if holding something else, drop it loudly right onto the floor!
+		if not held_item_id.is_empty():
+			var pnode := get_tree().get_first_node_in_group("player") as Node3D
+			var dpos := (pnode.global_position + (-pnode.global_transform.basis.z * 0.75) + Vector3(0, 0.06, 0)) if pnode else world_pos
+			var old_id := drop_held_item(dpos, true)
+			if pnode and pnode.has_method("emit_noise"):
+				pnode.emit_noise(dpos, 18.0) # Swapping loudly alerts the Host across floors!
+			if not old_id.is_empty():
+				post_message("Hand full! Dropped %s to grab %s!" % [RosterCatalog.make_item(old_id).display_name, data.display_name], 3.4)
+		inventory.clear()
+		held_item_id = item_id
+		inventory[item_id] = 1
 		var hint := data.short_description
 		match item_id:
 			"crowbar":
@@ -170,12 +221,17 @@ func add_item(item_id: String, amount: int = 1, world_pos: Vector3 = Vector3.ZER
 				hint = "Step 3 done! Return to the Front Exit Door to turn the final deadbolt."
 			"bolt_cutters":
 				hint = "Final breach tool: Cut the chain padlock on the Exterior Yard Gate!"
-		post_message("Picked up %s — %s" % [data.display_name, hint], 3.8)
+		post_message("Holding %s — %s  ([X] Drop)" % [data.display_name, hint], 3.8)
 		AudioManager.play_sfx("pickup", -5.0)
 	state_updated.emit()
 	auto_save(get_tree().get_first_node_in_group("player") as Node3D)
 
 func consume_item(item_id: String, amount: int = 1) -> bool:
+	if held_item_id == item_id:
+		held_item_id = ""
+		inventory.erase(item_id)
+		state_updated.emit()
+		return true
 	var cur := int(inventory.get(item_id, 0))
 	if cur < amount:
 		return false
@@ -219,6 +275,8 @@ func register_caught() -> bool:
 	times_caught += 1
 	attempts_left = maxi(0, attempts_left - 1)
 	host_escalation = mini(4, host_escalation + 1)
+	# Evidences stay SAFELY in the bag on catches #1 & #2!
+	# Only after the 3rd catch (Game Over) does everything restore/reset on a new run!
 	state_updated.emit()
 	return attempts_left > 0
 

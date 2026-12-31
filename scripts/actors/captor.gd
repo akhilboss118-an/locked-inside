@@ -45,10 +45,15 @@ var _last_vo_ms: int = -10000
 var _door_ray: RayCast3D
 var _stuck_check_pos: Vector3 = Vector3.ZERO
 var _stuck_timer: float = 0.0
+var _chase_stuck_total: float = 0.0
+var _noise_heat: float = 0.0
+var _last_lure_msg_ms: int = -10000
 
 func _ready() -> void:
 	collision_layer = 4  # Captor layer
 	collision_mask = 1   # World
+	floor_snap_length = 0.45
+	floor_max_angle = deg_to_rad(52.0)
 	add_to_group("captor")
 
 	var col := CollisionShape3D.new()
@@ -65,10 +70,10 @@ func _ready() -> void:
 	_build_captor_visual()
 
 	nav_agent = NavigationAgent3D.new()
-	nav_agent.path_desired_distance = 0.65
-	nav_agent.target_desired_distance = 0.85
+	nav_agent.path_desired_distance = 0.78
+	nav_agent.target_desired_distance = 0.92
 	nav_agent.height = 1.95
-	nav_agent.radius = 0.40
+	nav_agent.radius = 0.42
 	nav_agent.avoidance_enabled = false
 	add_child(nav_agent)
 
@@ -236,14 +241,24 @@ func did_witness_hide(spot_pos: Vector3) -> bool:
 func on_noise_heard(origin: Vector3, radius: float) -> void:
 	if _paused or _attack_busy or state == State.COOLDOWN:
 		return
+	# Repeated loud noise stacks cross-floor hearing heat so noise lures pull Host down/up stairs!
+	_noise_heat = minf(2.6, _noise_heat + 0.55)
+	var effective_radius := radius + _noise_heat * 5.8
 	var dist := global_position.distance_to(origin)
-	if dist <= radius:
+	if dist <= effective_radius:
+		var floor_diff := origin.y - global_position.y
 		_last_seen_pos = origin
 		if state != State.CHASE:
 			state = State.INVESTIGATE
-			_state_timer = 7.0
+			_state_timer = 11.0 + _noise_heat * 2.5
 			_set_target(origin)
-			_play_anim("walking", 1.28)
+			_play_anim("walking", 1.32)
+			var now_ms := Time.get_ticks_msec()
+			if absf(floor_diff) > 1.8 and now_ms - _last_lure_msg_ms > 5500:
+				_last_lure_msg_ms = now_ms
+				var dir_txt := "downstairs" if floor_diff < 0.0 else "upstairs"
+				GameManager.post_message("Loud noise! Footsteps are rushing %s to check!" % dir_txt, 3.0)
+				AudioManager.play_sfx("alert", -9.5, 0.72)
 
 func reset_to_patrol(delay_sec: float = 2.6) -> void:
 	_attack_busy = false
@@ -258,6 +273,7 @@ func reset_to_patrol(delay_sec: float = 2.6) -> void:
 func _physics_process(delta: float) -> void:
 	if _paused or _attack_busy or _player_ref == null:
 		return
+	_noise_heat = maxf(0.0, _noise_heat - delta * 0.22)
 
 	var can_see := _check_player_sight()
 	var dist_to_player := global_position.distance_to(_player_ref.global_position)
@@ -377,30 +393,44 @@ func _check_and_open_blocking_door() -> void:
 	for d in get_tree().get_nodes_in_group("interactables"):
 		if d is DoorInteractable and (d as DoorInteractable).can_captor_open():
 			var dpos := (d as Node3D).global_position
-			if absf(dpos.y - global_position.y) < 1.2 and global_position.distance_to(dpos) < 1.65:
+			if absf(dpos.y - global_position.y) < 1.3 and global_position.distance_to(dpos) < 1.90:
 				(d as DoorInteractable).open_by_captor()
 				return
 
 func _update_unstuck(delta: float) -> void:
-	if state != State.PATROL and state != State.INVESTIGATE:
+	if state != State.PATROL and state != State.INVESTIGATE and state != State.CHASE:
 		_stuck_timer = 0.0
+		_chase_stuck_total = 0.0
 		_stuck_check_pos = global_position
 		return
 	if nav_agent == null or nav_agent.is_navigation_finished():
 		_stuck_timer = 0.0
 		return
 	var moved := Vector2(global_position.x - _stuck_check_pos.x, global_position.z - _stuck_check_pos.z).length()
-	if moved > 0.25:
+	if moved > 0.22:
 		_stuck_check_pos = global_position
 		_stuck_timer = 0.0
+		_chase_stuck_total = 0.0
 		return
 	_stuck_timer += delta
-	if _stuck_timer >= 2.2:
+	var limit := 1.15 if state == State.CHASE else 2.0
+	if _stuck_timer >= limit:
 		_stuck_timer = 0.0
 		_stuck_check_pos = global_position
-		# Last-resort unstuck: try nearby doors, otherwise skip cleanly to next waypoint
 		_check_and_open_blocking_door()
-		if state == State.PATROL:
+		if state == State.CHASE:
+			_chase_stuck_total += limit
+			# Lateral wall-slide nudge + fresh path query so he rounds corners & rails instead of freezing!
+			var side := global_transform.basis.x * (1.0 if int(Time.get_ticks_msec() / 1000) % 2 == 0 else -1.0)
+			velocity.x = side.x * 2.8
+			velocity.z = side.z * 2.8
+			move_and_slide()
+			_set_target(_player_ref.global_position if _check_player_sight() else _last_seen_pos)
+			if _chase_stuck_total >= 3.4:
+				_chase_stuck_total = 0.0
+				state = State.PATROL
+				_advance_patrol()
+		elif state == State.PATROL:
 			_advance_patrol()
 		elif state == State.INVESTIGATE:
 			state = State.SEARCH

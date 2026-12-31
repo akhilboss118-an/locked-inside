@@ -74,6 +74,8 @@ func save_game(player_node: Node3D = null) -> bool:
 		"run_elapsed_sec": GameManager.run_elapsed_sec,
 		"host_escalation": GameManager.host_escalation,
 		"inventory": GameManager.inventory.duplicate(true),
+		"held_item_id": GameManager.held_item_id,
+		"dropped_items": GameManager.dropped_items.duplicate(true),
 		"collected_evidence": GameManager.collected_evidence.duplicate(),
 		"collected_pickups": GameManager.collected_pickup_ids.duplicate(),
 		"discovered_whispers": GameManager.discovered_whispers.duplicate(),

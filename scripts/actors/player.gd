@@ -42,10 +42,18 @@ var _controls_locked: bool = false
 func _ready() -> void:
 	collision_layer = 2  # Player layer
 	collision_mask = 1   # World
+	floor_snap_length = 0.45
+	floor_max_angle = deg_to_rad(52.0)
 	add_to_group("player")
 	_build_rig()
 	apply_quality(SettingsManager.quality)
 	SettingsManager.quality_changed.connect(apply_quality)
+	GameManager.state_updated.connect(_sync_hand_prop)
+	_sync_hand_prop()
+
+func _sync_hand_prop() -> void:
+	if fp_hands:
+		fp_hands.equip_prop(GameManager.get_held_item_id())
 
 func _build_rig() -> void:
 	body_col = CollisionShape3D.new()
@@ -130,6 +138,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_flashlight()
 	elif event.is_action_pressed("throw_item"):
 		throw_distraction()
+	elif event.is_action_pressed("drop_item"):
+		drop_held_item()
 
 func _physics_process(delta: float) -> void:
 	_update_flashlight(delta)
@@ -326,16 +336,44 @@ func play_interact_anim() -> void:
 
 func on_item_picked_up(item_id: String) -> void:
 	if fp_hands:
-		fp_hands.play_pickup_anim(item_id)
+		var equip_id := item_id
+		if item_id.begins_with("ev_") or item_id == "battery":
+			equip_id = GameManager.get_held_item_id()
+		fp_hands.play_pickup_anim(equip_id)
+
+func drop_held_item() -> void:
+	if is_hidden or _controls_locked:
+		return
+	if GameManager.get_held_item_id().is_empty():
+		GameManager.post_message("Your hand is empty.", 1.6)
+		return
+	var forward := -camera.global_transform.basis.z
+	forward.y = 0.0
+	if forward.length_squared() < 0.01:
+		forward = Vector3.FORWARD
+	forward = forward.normalized()
+	var drop_pos := global_position + forward * 0.82
+	drop_pos.y = global_position.y + 0.05
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.8, 0), global_position + Vector3(0, 0.8, 0) + forward * 0.9, 1)
+	var hit := space.intersect_ray(q)
+	if not hit.is_empty():
+		var hp: Vector3 = hit["position"]
+		drop_pos = Vector3(hp.x, global_position.y + 0.05, hp.z) - forward * 0.25
+	var dropped := GameManager.drop_held_item(drop_pos, false)
+	if not dropped.is_empty():
+		if fp_hands:
+			fp_hands.equip_prop("")
+		# Loud clatter attracts the Host even from another floor!
+		emit_noise(drop_pos, 18.5)
 
 func throw_distraction() -> void:
 	if is_hidden:
 		return
 	if not GameManager.consume_item("bottle", 1):
-		GameManager.post_message("No Glass Bottles to throw.", 1.8)
+		GameManager.post_message("Hold a Glass Bottle first to throw it!", 1.8)
 		return
 	if fp_hands:
-		fp_hands.equip_prop("bottle")
 		fp_hands.play_throw_anim()
 	var forward := -camera.global_transform.basis.z
 	var impact := global_position + forward * 7.5
@@ -347,5 +385,5 @@ func throw_distraction() -> void:
 	if not hit.is_empty():
 		impact = hit["position"]
 	AudioManager.play_sfx("bottle", -2.0, randf_range(0.92, 1.1))
-	emit_noise(impact, 16.5)
-	GameManager.post_message("Bottle shattered! The captor heard that...", 2.4)
+	emit_noise(impact, 24.0) # Loud shatter pulls Host across floors!
+	GameManager.post_message("Bottle shattered! He heard that from afar...", 2.6)
