@@ -1,0 +1,64 @@
+extends Node
+## Persists lightweight user settings (quality preset, audio, sensitivity).
+
+signal quality_changed(preset: int)
+
+enum Quality {
+	LOW = 0,
+	MEDIUM = 1,
+}
+
+const SAVE_PATH := "user://settings.cfg"
+
+var quality: int = Quality.LOW
+var master_volume: float = 0.85
+var look_sensitivity: float = 1.0
+var invert_y: bool = false
+
+func _ready() -> void:
+	load_settings()
+	apply_settings()
+
+func set_quality(value: int) -> void:
+	quality = clampi(value, Quality.LOW, Quality.MEDIUM)
+	apply_settings()
+	save_settings()
+	quality_changed.emit(quality)
+
+func set_master_volume(value: float) -> void:
+	master_volume = clampf(value, 0.0, 1.0)
+	var bus := AudioServer.get_bus_index("Master")
+	if bus >= 0:
+		AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(master_volume, 0.0001)))
+		AudioServer.set_bus_mute(bus, master_volume <= 0.01)
+	save_settings()
+
+func set_look_sensitivity(value: float) -> void:
+	look_sensitivity = clampf(value, 0.35, 2.5)
+	save_settings()
+
+func apply_settings() -> void:
+	var vp := get_viewport()
+	if vp:
+		vp.scaling_3d_scale = 0.82 if quality == Quality.LOW else 1.0
+	var bus := AudioServer.get_bus_index("Master")
+	if bus >= 0:
+		AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(master_volume, 0.0001)))
+		AudioServer.set_bus_mute(bus, master_volume <= 0.01)
+
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("gfx", "quality", quality)
+	cfg.set_value("audio", "master_volume", master_volume)
+	cfg.set_value("controls", "look_sensitivity", look_sensitivity)
+	cfg.set_value("controls", "invert_y", invert_y)
+	cfg.save(SAVE_PATH)
+
+func load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return
+	quality = int(cfg.get_value("gfx", "quality", Quality.LOW))
+	master_volume = float(cfg.get_value("audio", "master_volume", 0.85))
+	look_sensitivity = float(cfg.get_value("controls", "look_sensitivity", 1.0))
+	invert_y = bool(cfg.get_value("controls", "invert_y", false))

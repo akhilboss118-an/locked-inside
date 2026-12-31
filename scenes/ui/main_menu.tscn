@@ -1,0 +1,403 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_menu"]
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 1
+background_color = Color(0.035, 0.042, 0.072, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.42, 0.46, 0.58, 1)
+ambient_light_energy = 0.85
+fog_enabled = true
+fog_light_color = Color(0.045, 0.055, 0.09, 1)
+fog_density = 0.055
+
+[sub_resource type="BoxMesh" id="BoxMesh_floor"]
+size = Vector3(14, 0.2, 10)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.11, 0.12, 0.16, 1)
+roughness = 0.92
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dock"]
+bg_color = Color(0.04, 0.045, 0.07, 0.86)
+border_width_top = 2
+border_color = Color(0.68, 0.24, 0.24, 0.85)
+content_margin_left = 22.0
+content_margin_top = 14.0
+content_margin_right = 22.0
+content_margin_bottom = 14.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_topbar"]
+bg_color = Color(0.04, 0.045, 0.07, 0.72)
+border_width_bottom = 1
+border_color = Color(0.55, 0.24, 0.24, 0.65)
+content_margin_left = 24.0
+content_margin_top = 10.0
+content_margin_right = 24.0
+content_margin_bottom = 10.0
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="ViewportWrap" type="SubViewportContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+stretch = true
+
+[node name="SubViewport" type="SubViewport" parent="ViewportWrap"]
+handle_input_locally = false
+size = Vector2i(1280, 720)
+render_target_update_mode = 4
+
+[node name="World" type="Node3D" parent="ViewportWrap/SubViewport"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="ViewportWrap/SubViewport/World"]
+environment = SubResource("Environment_1")
+
+[node name="FillLightL" type="OmniLight3D" parent="ViewportWrap/SubViewport/World"]
+position = Vector3(-3.6, 2.6, 2.8)
+light_color = Color(0.75, 0.84, 1, 1)
+light_energy = 1.65
+omni_range = 12.0
+
+[node name="FillLightR" type="OmniLight3D" parent="ViewportWrap/SubViewport/World"]
+position = Vector3(3.6, 2.6, 2.8)
+light_color = Color(1, 0.86, 0.74, 1)
+light_energy = 1.65
+omni_range = 12.0
+
+[node name="RimBack" type="OmniLight3D" parent="ViewportWrap/SubViewport/World"]
+position = Vector3(0, 2.9, -3.2)
+light_color = Color(0.85, 0.28, 0.28, 1)
+light_energy = 2.0
+omni_range = 11.0
+
+[node name="StageCam" type="Camera3D" parent="ViewportWrap/SubViewport/World"]
+unique_name_in_owner = true
+position = Vector3(-1.35, 1.45, 5.8)
+rotation_degrees = Vector3(-4, 0, 0)
+fov = 44.0
+
+[node name="StagePivot" type="Node3D" parent="ViewportWrap/SubViewport/World"]
+unique_name_in_owner = true
+
+[node name="StageFloor" type="MeshInstance3D" parent="ViewportWrap/SubViewport/World/StagePivot"]
+position = Vector3(0, -0.18, -1.2)
+mesh = SubResource("BoxMesh_floor")
+material_override = SubResource("StandardMaterial3D_floor")
+
+[node name="MainPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 44.0
+offset_top = -238.0
+offset_right = 414.0
+offset_bottom = 238.0
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="MainPanel"]
+layout_mode = 2
+theme_override_constants/separation = 11
+
+[node name="Title" type="Label" parent="MainPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.94, 0.90, 1)
+theme_override_font_sizes/font_size = 46
+text = "LOCKED INSIDE"
+
+[node name="Subtitle" type="Label" parent="MainPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.86, 0.36, 0.36, 1)
+theme_override_font_sizes/font_size = 15
+text = "Invited for lunch. Locked inside. Escape and file the case."
+autowrap_mode = 2
+
+[node name="SaveHintLabel" type="Label" parent="MainPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.84, 0.56, 0.9)
+theme_override_font_sizes/font_size = 13
+text = "Endings Unlocked: 0 / 3"
+
+[node name="PlayBtn" type="Button" parent="MainPanel/VBox"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+text = "NEW GAME  ▶"
+
+[node name="ContinueBtn" type="Button" parent="MainPanel/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "CONTINUE"
+
+[node name="SettingsBtn" type="Button" parent="MainPanel/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "SETTINGS"
+
+[node name="CreditsBtn" type="Button" parent="MainPanel/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "CREDITS"
+
+[node name="QuitBtn" type="Button" parent="MainPanel/VBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "EXIT"
+
+[node name="SelectOverlay" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TopBar" type="PanelContainer" parent="SelectOverlay"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 66.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_topbar")
+
+[node name="HBox" type="HBoxContainer" parent="SelectOverlay/TopBar"]
+layout_mode = 2
+
+[node name="Header" type="Label" parent="SelectOverlay/TopBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+text = "CHOOSE 1 OF 3 PLAYERS"
+
+[node name="Hint" type="Label" parent="SelectOverlay/TopBar/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.86, 0.90, 0.8)
+theme_override_font_sizes/font_size = 14
+text = "Tap any character or tab below   "
+
+[node name="BackBtn" type="Button" parent="SelectOverlay/TopBar/HBox"]
+custom_minimum_size = Vector2(116, 40)
+layout_mode = 2
+text = "← BACK"
+
+[node name="StageHitZones" type="HBoxContainer" parent="SelectOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 70.0
+offset_bottom = -182.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+
+[node name="Hit0" type="Button" parent="SelectOverlay/StageHitZones"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+flat = true
+
+[node name="Hit1" type="Button" parent="SelectOverlay/StageHitZones"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+flat = true
+
+[node name="Hit2" type="Button" parent="SelectOverlay/StageHitZones"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+flat = true
+
+[node name="BottomDock" type="PanelContainer" parent="SelectOverlay"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -178.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_dock")
+
+[node name="VBox" type="VBoxContainer" parent="SelectOverlay/BottomDock"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RosterGrid" type="HBoxContainer" parent="SelectOverlay/BottomDock/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="DetailRow" type="HBoxContainer" parent="SelectOverlay/BottomDock/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="InfoVBox" type="VBoxContainer" parent="SelectOverlay/BottomDock/VBox/DetailRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="SelectedLabel" type="Label" parent="SelectOverlay/BottomDock/VBox/DetailRow/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.84, 0.36, 1)
+theme_override_font_sizes/font_size = 19
+text = "ANANYA • TRAIT"
+
+[node name="InfoLabel" type="Label" parent="SelectOverlay/BottomDock/VBox/DetailRow/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.86, 0.88, 0.92, 1)
+theme_override_font_sizes/font_size = 15
+text = "Trait description"
+autowrap_mode = 2
+
+[node name="StartRunBtn" type="Button" parent="SelectOverlay/BottomDock/VBox/DetailRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(250, 58)
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+text = "ENTER HOUSE  ▶"
+
+[node name="SettingsPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = -180.0
+offset_right = 260.0
+offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="SettingsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Header" type="Label" parent="SettingsPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "SETTINGS"
+
+[node name="QualityBtn" type="Button" parent="SettingsPanel/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "Graphics: LOW (Best for Mobile)"
+
+[node name="VolLabel" type="Label" parent="SettingsPanel/VBox"]
+layout_mode = 2
+text = "Master Volume"
+
+[node name="VolumeSlider" type="HSlider" parent="SettingsPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 1.0
+step = 0.05
+value = 0.85
+
+[node name="SensLabel" type="Label" parent="SettingsPanel/VBox"]
+layout_mode = 2
+text = "Look Sensitivity"
+
+[node name="SensSlider" type="HSlider" parent="SettingsPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.35
+max_value = 2.5
+step = 0.05
+value = 1.0
+
+[node name="BackBtn2" type="Button" parent="SettingsPanel/VBox"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "DONE"
+
+[node name="CreditsPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -330.0
+offset_top = -225.0
+offset_right = 330.0
+offset_bottom = 225.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="CreditsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="Label" parent="CreditsPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "CREDITS & ATTRIBUTION"
+
+[node name="Scroll" type="ScrollContainer" parent="CreditsPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="CreditsText" type="Label" parent="CreditsPanel/VBox/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+autowrap_mode = 2
+
+[node name="BackBtn3" type="Button" parent="CreditsPanel/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "BACK"
+
+[connection signal="pressed" from="MainPanel/VBox/PlayBtn" to="." method="_on_play_pressed"]
+[connection signal="pressed" from="MainPanel/VBox/ContinueBtn" to="." method="_on_continue_pressed"]
+[connection signal="pressed" from="MainPanel/VBox/SettingsBtn" to="." method="_on_settings_pressed"]
+[connection signal="pressed" from="MainPanel/VBox/CreditsBtn" to="." method="_on_credits_pressed"]
+[connection signal="pressed" from="MainPanel/VBox/QuitBtn" to="." method="_on_quit_pressed"]
+[connection signal="pressed" from="SelectOverlay/TopBar/HBox/BackBtn" to="." method="_on_back_pressed"]
+[connection signal="pressed" from="SelectOverlay/StageHitZones/Hit0" to="." method="_on_stage_slot_clicked" binds= [0]]
+[connection signal="pressed" from="SelectOverlay/StageHitZones/Hit1" to="." method="_on_stage_slot_clicked" binds= [1]]
+[connection signal="pressed" from="SelectOverlay/StageHitZones/Hit2" to="." method="_on_stage_slot_clicked" binds= [2]]
+[connection signal="pressed" from="SelectOverlay/BottomDock/VBox/DetailRow/StartRunBtn" to="." method="_on_start_run_pressed"]
+[connection signal="pressed" from="SettingsPanel/VBox/QualityBtn" to="." method="_on_quality_btn_pressed"]
+[connection signal="value_changed" from="SettingsPanel/VBox/VolumeSlider" to="." method="_on_volume_changed"]
+[connection signal="value_changed" from="SettingsPanel/VBox/SensSlider" to="." method="_on_sens_changed"]
+[connection signal="pressed" from="SettingsPanel/VBox/BackBtn2" to="." method="_on_back_pressed"]
+[connection signal="pressed" from="CreditsPanel/VBox/BackBtn3" to="." method="_on_back_pressed"]

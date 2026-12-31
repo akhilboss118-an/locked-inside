@@ -1,0 +1,279 @@
+extends Node
+## Global run state for 1 selected player (from 3 girls in Main Menu),
+## 3 escape attempts, connected 4-lock escape plan, mystery evidence,
+## reactive Host escalation level, and cinematic endings.
+
+signal state_updated
+signal message_posted(text: String, duration: float)
+signal discovery_triggered(title: String, history: String, personal: String, host_reaction: String)
+signal host_alert_event(event_tag: String, pos: Vector3, escalation_bump: int)
+signal ending_triggered(ending_id: String)
+
+const TOTAL_EVIDENCE_COUNT := 4
+const MAX_ATTEMPTS := 3
+
+var selected_character_id: String = "ananya"
+var attempts_left: int = MAX_ATTEMPTS
+
+var inventory: Dictionary = {}
+var collected_evidence: Array[String] = []
+var collected_pickup_ids: Array[String] = []
+var discovered_whispers: Array[String] = []
+var tutorial_done: Dictionary = {}
+var host_escalation: int = 0  # 0 (Calm) .. 4 (Furious)
+
+## Connected lockdown escape plan progress
+var bedroom_door_opened: bool = false
+var front_boards_removed: bool = false
+var power_restored: bool = false
+var front_key_unlocked: bool = false
+var yard_gate_unlocked: bool = false
+var safe_unlocked: bool = false
+var safe_code: String = "472"
+var safe_code_found: bool = false
+
+## Run stats for Ending Cutscene & Police Case Report
+var run_elapsed_sec: float = 0.0
+var times_caught: int = 0
+var run_active: bool = false
+var last_ending_id: String = ""
+var last_ending_summary: Dictionary = {}
+
+func _ready() -> void:
+	_rng_randomize_code()
+
+func _process(delta: float) -> void:
+	if run_active:
+		run_elapsed_sec += delta
+
+func set_selected_character(char_id: String) -> void:
+	selected_character_id = RosterCatalog.get_character_by_id(char_id).id
+	state_updated.emit()
+
+func start_new_run() -> void:
+	_rng_randomize_code()
+	attempts_left = MAX_ATTEMPTS
+	inventory.clear()
+	collected_evidence.clear()
+	collected_pickup_ids.clear()
+	discovered_whispers.clear()
+	tutorial_done.clear()
+	host_escalation = 0
+	bedroom_door_opened = false
+	front_boards_removed = false
+	power_restored = false
+	front_key_unlocked = false
+	yard_gate_unlocked = false
+	safe_unlocked = false
+	safe_code_found = false
+	run_elapsed_sec = 0.0
+	times_caught = 0
+	run_active = true
+	last_ending_id = ""
+	last_ending_summary.clear()
+	state_updated.emit()
+
+func restore_from_save(data: Dictionary) -> void:
+	selected_character_id = RosterCatalog.get_character_by_id(str(data.get("character_id", "ananya"))).id
+	attempts_left = clampi(int(data.get("attempts_left", MAX_ATTEMPTS)), 1, MAX_ATTEMPTS)
+	times_caught = int(data.get("times_caught", 0))
+	run_elapsed_sec = float(data.get("run_elapsed_sec", 0.0))
+	host_escalation = clampi(int(data.get("host_escalation", 0)), 0, 4)
+
+	inventory.clear()
+	var inv_raw: Variant = data.get("inventory", {})
+	if inv_raw is Dictionary:
+		for k in inv_raw.keys():
+			inventory[str(k)] = int(inv_raw[k])
+
+	collected_evidence.clear()
+	for e in data.get("collected_evidence", []):
+		collected_evidence.append(str(e))
+
+	collected_pickup_ids.clear()
+	for pid in data.get("collected_pickups", []):
+		collected_pickup_ids.append(str(pid))
+
+	discovered_whispers.clear()
+	for w in data.get("discovered_whispers", []):
+		discovered_whispers.append(str(w))
+
+	tutorial_done.clear()
+	var tut_raw: Variant = data.get("tutorial_done", {})
+	if tut_raw is Dictionary:
+		for tk in tut_raw.keys():
+			tutorial_done[str(tk)] = bool(tut_raw[tk])
+
+	var obj: Dictionary = data.get("objectives", {})
+	bedroom_door_opened = bool(obj.get("bedroom_door_opened", false))
+	front_boards_removed = bool(obj.get("front_boards_removed", false))
+	power_restored = bool(obj.get("power_restored", false))
+	front_key_unlocked = bool(obj.get("front_key_unlocked", false))
+	yard_gate_unlocked = bool(obj.get("yard_gate_unlocked", false))
+	safe_unlocked = bool(obj.get("safe_unlocked", false))
+	safe_code = str(obj.get("safe_code", safe_code))
+	safe_code_found = bool(obj.get("safe_code_found", false))
+	last_ending_id = str(data.get("last_ending_id", ""))
+	run_active = true
+	state_updated.emit()
+
+func mark_pickup_collected(pickup_id: String) -> void:
+	if not pickup_id.is_empty() and not collected_pickup_ids.has(pickup_id):
+		collected_pickup_ids.append(pickup_id)
+
+func is_pickup_collected(pickup_id: String) -> bool:
+	return not pickup_id.is_empty() and collected_pickup_ids.has(pickup_id)
+
+func mark_tutorial_done(step_key: String) -> void:
+	tutorial_done[step_key] = true
+
+func auto_save(player_node: Node3D = null) -> void:
+	if run_active and has_node("/root/SaveManager"):
+		get_node("/root/SaveManager").call("save_game", player_node)
+
+func _rng_randomize_code() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	safe_code = "%d%d%d" % [rng.randi_range(1, 9), rng.randi_range(0, 9), rng.randi_range(1, 9)]
+
+func get_active_character() -> CharacterData:
+	return RosterCatalog.get_character_by_id(selected_character_id)
+
+func has_item(item_id: String) -> bool:
+	return int(inventory.get(item_id, 0)) > 0
+
+func get_item_count(item_id: String) -> int:
+	return int(inventory.get(item_id, 0))
+
+func add_item(item_id: String, amount: int = 1, world_pos: Vector3 = Vector3.ZERO) -> void:
+	var data := RosterCatalog.make_item(item_id)
+	if data.item_type == ItemData.ItemType.EVIDENCE:
+		if not collected_evidence.has(item_id):
+			collected_evidence.append(item_id)
+			host_escalation = mini(4, host_escalation + 1)
+			var disc := StoryData.get_evidence_discovery(item_id, selected_character_id)
+			discovery_triggered.emit(str(disc["title"]), str(disc["history"]), str(disc["personal"]), str(disc["host_reaction"]))
+			host_alert_event.emit("evidence_" + item_id, world_pos, 0)
+		AudioManager.play_sfx("evidence", -4.0)
+		if item_id == "ev_recorder":
+			AudioManager.play_voice("vo_tape_confession", -0.5)
+	else:
+		inventory[item_id] = int(inventory.get(item_id, 0)) + amount
+		# Connected escape plan pickup guidance!
+		var hint := data.short_description
+		match item_id:
+			"crowbar":
+				hint = "Step 1 ready: Use Crowbar to pry the boards off the Front Exit Door."
+			"fuse":
+				hint = "Step 2: Carry this Fuse down to the Basement Boiler Breaker to kill his mag-lock."
+			"main_key":
+				hint = "Step 3 done! Return to the Front Exit Door to turn the final deadbolt."
+			"bolt_cutters":
+				hint = "Final breach tool: Cut the chain padlock on the Exterior Yard Gate!"
+		post_message("Picked up %s — %s" % [data.display_name, hint], 3.8)
+		AudioManager.play_sfx("pickup", -5.0)
+	state_updated.emit()
+	auto_save(get_tree().get_first_node_in_group("player") as Node3D)
+
+func consume_item(item_id: String, amount: int = 1) -> bool:
+	var cur := int(inventory.get(item_id, 0))
+	if cur < amount:
+		return false
+	inventory[item_id] = cur - amount
+	if inventory[item_id] <= 0:
+		inventory.erase(item_id)
+	state_updated.emit()
+	return true
+
+func trigger_host_event(event_tag: String, world_pos: Vector3, bump: int = 0) -> void:
+	if bump > 0:
+		host_escalation = mini(4, host_escalation + bump)
+	host_alert_event.emit(event_tag, world_pos, bump)
+	state_updated.emit()
+
+func try_room_whisper(room_key: String) -> bool:
+	if discovered_whispers.has(room_key):
+		return false
+	var line := StoryData.get_room_whisper(room_key, selected_character_id)
+	if line.is_empty():
+		return false
+	discovered_whispers.append(room_key)
+	post_message(line, 4.6)
+	return true
+
+func post_message(text: String, duration: float = 2.6) -> void:
+	message_posted.emit(text, duration)
+
+func get_visible_safe_code_hint() -> String:
+	if safe_code_found:
+		return safe_code
+	var rev := get_active_character().reveals_safe_code_digits
+	if rev <= 0:
+		return "??? (Search Master Bedroom)"
+	var shown := safe_code.substr(0, rev)
+	while shown.length() < 3:
+		shown += "?"
+	return "%s (%s trait hint)" % [shown, get_active_character().trait_name]
+
+func register_caught() -> bool:
+	times_caught += 1
+	attempts_left = maxi(0, attempts_left - 1)
+	host_escalation = mini(4, host_escalation + 1)
+	state_updated.emit()
+	return attempts_left > 0
+
+func get_front_door_locks_remaining() -> int:
+	var rem := 0
+	if not front_boards_removed:
+		rem += 1
+	if not power_restored:
+		rem += 1
+	if not front_key_unlocked:
+		rem += 1
+	return rem
+
+func is_front_door_unlocked() -> bool:
+	return get_front_door_locks_remaining() == 0
+
+func get_current_objective_text() -> String:
+	## One connected believable lockdown escape plan (Bedroom -> 1 -> 2 -> 3 -> 4 -> Report!)
+	if not bedroom_door_opened:
+		return "Wake Up: Escape the Locked Bedroom [E]  |  Proof: %d/%d" % [collected_evidence.size(), TOTAL_EVIDENCE_COUNT]
+	if not front_boards_removed:
+		return "Break Lockdown [1/4]: Grab Crowbar (Kitchen) & pry Front Door boards  |  Proof: %d/%d" % [collected_evidence.size(), TOTAL_EVIDENCE_COUNT]
+	if not power_restored:
+		return "Break Lockdown [2/4]: Bring Fuse (Dining) to Basement Boiler Breaker  |  Proof: %d/%d" % [collected_evidence.size(), TOTAL_EVIDENCE_COUNT]
+	if not front_key_unlocked:
+		return "Break Lockdown [3/4]: Find Code (Master) -> Study Safe -> Front Door Key  |  Proof: %d/%d" % [collected_evidence.size(), TOTAL_EVIDENCE_COUNT]
+	if not yard_gate_unlocked:
+		return "Break Lockdown [4/4]: Exit Foyer & cut Yard Gate (Basement Bolt Cutters)  |  Proof: %d/%d" % [collected_evidence.size(), TOTAL_EVIDENCE_COUNT]
+	if collected_evidence.size() < TOTAL_EVIDENCE_COUNT:
+		return "Road Reached! Phone Booth ahead (Proof %d/%d — weak case!)" % [collected_evidence.size(), TOTAL_EVIDENCE_COUNT]
+	return "All Proof Secured! Reach the Phone Booth & file the case on him!"
+
+func trigger_ending(ending_id: String) -> void:
+	run_active = false
+	last_ending_id = ending_id
+	var c := get_active_character()
+	last_ending_summary = {
+		"ending_id": ending_id,
+		"player_id": c.id,
+		"player_name": c.display_name,
+		"player_role": c.role_title,
+		"evidence_count": collected_evidence.size(),
+		"total_evidence": TOTAL_EVIDENCE_COUNT,
+		"evidence_ids": collected_evidence.duplicate(),
+		"attempts_left": attempts_left,
+		"max_attempts": MAX_ATTEMPTS,
+		"elapsed_sec": run_elapsed_sec,
+		"times_caught": times_caught,
+	}
+	ending_triggered.emit(ending_id)
+	if has_node("/root/SaveManager"):
+		get_node("/root/SaveManager").call("record_ending", ending_id)
+
+func evaluate_and_file_case() -> void:
+	if collected_evidence.size() >= TOTAL_EVIDENCE_COUNT:
+		trigger_ending("full_justice")
+	else:
+		trigger_ending("weak_case")

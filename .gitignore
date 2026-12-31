@@ -1,0 +1,19 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+export.cfg
+*.tmp
+*.log
+
+# Build artifacts (APK attached via GitHub Release; Web build deployed to Vercel)
+/build/
+
+# Secrets / local env
+.env
+.env.*
+*.keystore
+*.jks
+
+# OS clutter
+.DS_Store
+Thumbs.db

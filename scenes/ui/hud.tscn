@@ -1,0 +1,475 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1_hud"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_joy"]
+bg_color = Color(0.12, 0.14, 0.18, 0.42)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.85, 0.85, 0.9, 0.45)
+corner_radius_top_left = 75
+corner_radius_top_right = 75
+corner_radius_bottom_right = 75
+corner_radius_bottom_left = 75
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_knob"]
+bg_color = Color(0.88, 0.86, 0.80, 0.65)
+corner_radius_top_left = 30
+corner_radius_top_right = 30
+corner_radius_bottom_right = 30
+corner_radius_bottom_left = 30
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.05, 0.06, 0.09, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.55, 0.24, 0.24, 0.8)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+content_margin_left = 20.0
+content_margin_top = 18.0
+content_margin_right = 20.0
+content_margin_bottom = 18.0
+
+[node name="HUD" type="Control"]
+process_mode = 3
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_hud")
+
+[node name="DamageFlash" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.62, 0.05, 0.05, 0.72)
+
+[node name="Crosshair" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -3.0
+offset_top = -3.0
+offset_right = 3.0
+offset_bottom = 3.0
+mouse_filter = 2
+color = Color(1, 1, 1, 0.75)
+
+[node name="TopLeft" type="VBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 680.0
+offset_bottom = 110.0
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="ObjectiveLabel" type="Label" parent="TopLeft"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.88, 0.48, 1)
+theme_override_font_sizes/font_size = 16
+text = "Escape House"
+
+[node name="SquadLabel" type="Label" parent="TopLeft"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.88, 0.94, 1)
+theme_override_font_sizes/font_size = 13
+text = "Player"
+
+[node name="Meters" type="HBoxContainer" parent="TopLeft"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="StamLbl" type="Label" parent="TopLeft/Meters"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "STAM"
+
+[node name="StaminaBar" type="ProgressBar" parent="TopLeft/Meters"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 12)
+layout_mode = 2
+size_flags_vertical = 4
+value = 100.0
+show_percentage = false
+
+[node name="BatLbl" type="Label" parent="TopLeft/Meters"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "LIGHT"
+
+[node name="BatteryBar" type="ProgressBar" parent="TopLeft/Meters"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 12)
+layout_mode = 2
+size_flags_vertical = 4
+value = 100.0
+show_percentage = false
+
+[node name="TopRight" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -360.0
+offset_top = 12.0
+offset_right = -16.0
+offset_bottom = 58.0
+grow_horizontal = 0
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="EvidenceLabel" type="Label" parent="TopRight"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.84, 0.34, 1)
+theme_override_font_sizes/font_size = 16
+text = "Evidence: 0 / 4"
+
+[node name="JournalBtn" type="Button" parent="TopRight"]
+custom_minimum_size = Vector2(88, 38)
+layout_mode = 2
+text = "CASE [J]"
+
+[node name="PauseBtn" type="Button" parent="TopRight"]
+custom_minimum_size = Vector2(72, 38)
+layout_mode = 2
+text = "PAUSE"
+
+[node name="MessageLabel" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -380.0
+offset_top = 86.0
+offset_right = 380.0
+offset_bottom = 124.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.94, 0.82, 1)
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="PromptLabel" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = 24.0
+offset_right = 260.0
+offset_bottom = 60.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.95, 0.58, 1)
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+
+[node name="JoyBase" type="Panel" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_top = -178.0
+offset_right = 178.0
+offset_bottom = -28.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_joy")
+
+[node name="JoyKnob" type="Panel" parent="JoyBase"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 45.0
+offset_top = 45.0
+offset_right = 105.0
+offset_bottom = 105.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_knob")
+
+[node name="ActionPad" type="GridContainer" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -364.0
+offset_top = -176.0
+offset_right = -24.0
+offset_bottom = -20.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 3
+
+[node name="InteractBtn" type="Button" parent="ActionPad"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(106, 68)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "ACT [E]"
+
+[node name="SprintBtn" type="Button" parent="ActionPad"]
+custom_minimum_size = Vector2(106, 68)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "RUN"
+
+[node name="CrouchBtn" type="Button" parent="ActionPad"]
+custom_minimum_size = Vector2(106, 68)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "CROUCH"
+
+[node name="LightBtn" type="Button" parent="ActionPad"]
+custom_minimum_size = Vector2(106, 68)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "LIGHT [F]"
+
+[node name="ThrowBtn" type="Button" parent="ActionPad"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(106, 68)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "THROW (0)"
+
+[node name="SwitchBtn" type="Button" parent="ActionPad"]
+custom_minimum_size = Vector2(106, 68)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "CASE [J]"
+
+[node name="JournalPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -360.0
+offset_top = -230.0
+offset_right = 360.0
+offset_bottom = 230.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="JournalPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="Label" parent="JournalPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "CASE FILE & JOURNAL"
+
+[node name="Scroll" type="ScrollContainer" parent="JournalPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="JournalText" type="Label" parent="JournalPanel/VBox/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 2
+
+[node name="CloseBtn" type="Button" parent="JournalPanel/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "CLOSE"
+
+[node name="PausePanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -140.0
+offset_right = 200.0
+offset_bottom = 140.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="PausePanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="PausePanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "PAUSED"
+horizontal_alignment = 1
+
+[node name="ResumeBtn" type="Button" parent="PausePanel/VBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "RESUME"
+
+[node name="MenuBtn" type="Button" parent="PausePanel/VBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "SAVE & MAIN MENU"
+
+[node name="KeypadPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -165.0
+offset_top = -200.0
+offset_right = 165.0
+offset_bottom = 200.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="KeypadPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="Label" parent="KeypadPanel/VBox"]
+layout_mode = 2
+text = "STUDY SAFE KEYPAD"
+horizontal_alignment = 1
+
+[node name="KeypadDisplay" type="Label" parent="KeypadPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.88, 0.42, 1)
+theme_override_font_sizes/font_size = 28
+text = "_ _ _"
+horizontal_alignment = 1
+
+[node name="Grid" type="GridContainer" parent="KeypadPanel/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+columns = 3
+
+[node name="B1" type="Button" parent="KeypadPanel/VBox/Grid"]
+custom_minimum_size = Vector2(88, 50)
+layout_mode = 2
+text = "1"
+
+[node name="B2" type="Button" parent="KeypadPanel/VBox/Grid"]
+custom_minimum_size = Vector2(88, 50)
+layout_mode = 2
+text = "2"
+
+[node name="B3" type="Button" parent="KeypadPanel/VBox/Grid"]
+custom_minimum_size = Vector2(88, 50)
+layout_mode = 2
+text = "3"
+
+[node name="B4" type="Button" parent="KeypadPanel/VBox/Grid"]
+custom_minimum_size = Vector2(88, 50)
+layout_mode = 2
+text = "4"
+
+[node name="B5" type="Button" parent="KeypadPanel/VBox/Grid"]
+custom_minimum_size = Vector2(88, 50)
+layout_mode = 2
+text = "5"
+
+[node name="B6" type="Button" parent="KeypadPanel/VBox/Grid"]
+custom_minimum_size = Vector2(88, 50)
+layout_mode = 2
+text = "6"
+
+[node name="B7" type="Button" parent="KeypadPanel/VBox/Grid"]
+custom_minimum_size = Vector2(88, 50)
+layout_mode = 2
+text = "7"
+
+[node name="B8" type="Button" parent="KeypadPanel/VBox/Grid"]
+custom_minimum_size = Vector2(88, 50)
+layout_mode = 2
+text = "8"
+
+[node name="B9" type="Button" parent="KeypadPanel/VBox/Grid"]
+custom_minimum_size = Vector2(88, 50)
+layout_mode = 2
+text = "9"
+
+[node name="BC" type="Button" parent="KeypadPanel/VBox/Grid"]
+custom_minimum_size = Vector2(88, 50)
+layout_mode = 2
+text = "CLR"
+
+[node name="B0" type="Button" parent="KeypadPanel/VBox/Grid"]
+custom_minimum_size = Vector2(88, 50)
+layout_mode = 2
+text = "0"
+
+[node name="BX" type="Button" parent="KeypadPanel/VBox/Grid"]
+custom_minimum_size = Vector2(88, 50)
+layout_mode = 2
+text = "EXIT"
+
+[connection signal="pressed" from="TopRight/JournalBtn" to="." method="_toggle_journal"]
+[connection signal="pressed" from="TopRight/PauseBtn" to="." method="_toggle_pause"]
+[connection signal="pressed" from="ActionPad/InteractBtn" to="." method="_on_interact_pressed"]
+[connection signal="button_down" from="ActionPad/SprintBtn" to="." method="_on_sprint_down"]
+[connection signal="button_up" from="ActionPad/SprintBtn" to="." method="_on_sprint_up"]
+[connection signal="pressed" from="ActionPad/CrouchBtn" to="." method="_on_crouch_pressed"]
+[connection signal="pressed" from="ActionPad/LightBtn" to="." method="_on_flashlight_pressed"]
+[connection signal="pressed" from="ActionPad/ThrowBtn" to="." method="_on_throw_pressed"]
+[connection signal="pressed" from="ActionPad/SwitchBtn" to="." method="_on_journal_btn_pressed"]
+[connection signal="pressed" from="JournalPanel/VBox/CloseBtn" to="." method="_toggle_journal"]
+[connection signal="pressed" from="PausePanel/VBox/ResumeBtn" to="." method="_on_resume_pressed"]
+[connection signal="pressed" from="PausePanel/VBox/MenuBtn" to="." method="_on_menu_pressed"]
+[connection signal="pressed" from="KeypadPanel/VBox/Grid/B1" to="." method="_on_digit_pressed" binds= ["1"]]
+[connection signal="pressed" from="KeypadPanel/VBox/Grid/B2" to="." method="_on_digit_pressed" binds= ["2"]]
+[connection signal="pressed" from="KeypadPanel/VBox/Grid/B3" to="." method="_on_digit_pressed" binds= ["3"]]
+[connection signal="pressed" from="KeypadPanel/VBox/Grid/B4" to="." method="_on_digit_pressed" binds= ["4"]]
+[connection signal="pressed" from="KeypadPanel/VBox/Grid/B5" to="." method="_on_digit_pressed" binds= ["5"]]
+[connection signal="pressed" from="KeypadPanel/VBox/Grid/B6" to="." method="_on_digit_pressed" binds= ["6"]]
+[connection signal="pressed" from="KeypadPanel/VBox/Grid/B7" to="." method="_on_digit_pressed" binds= ["7"]]
+[connection signal="pressed" from="KeypadPanel/VBox/Grid/B8" to="." method="_on_digit_pressed" binds= ["8"]]
+[connection signal="pressed" from="KeypadPanel/VBox/Grid/B9" to="." method="_on_digit_pressed" binds= ["9"]]
+[connection signal="pressed" from="KeypadPanel/VBox/Grid/BC" to="." method="_on_keypad_clear_pressed"]
+[connection signal="pressed" from="KeypadPanel/VBox/Grid/B0" to="." method="_on_digit_pressed" binds= ["0"]]
+[connection signal="pressed" from="KeypadPanel/VBox/Grid/BX" to="." method="_close_keypad"]

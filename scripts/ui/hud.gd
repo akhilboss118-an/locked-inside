@@ -1,0 +1,400 @@
+extends Control
+## In-game HUD with mobile multi-touch controls (virtual joystick + drag look + thumb buttons),
+## Case Journal overlay, Pause menu, and Safe 3-digit keypad overlay.
+
+signal pause_toggled(is_paused: bool)
+
+@onready var obj_label: Label = %ObjectiveLabel
+@onready var squad_label: Label = %SquadLabel
+@onready var ev_label: Label = %EvidenceLabel
+@onready var msg_label: Label = %MessageLabel
+@onready var prompt_label: Label = %PromptLabel
+@onready var interact_btn: Button = %InteractBtn
+@onready var throw_btn: Button = %ThrowBtn
+@onready var stamina_bar: ProgressBar = %StaminaBar
+@onready var battery_bar: ProgressBar = %BatteryBar
+@onready var joy_base: Control = %JoyBase
+@onready var joy_knob: Control = %JoyKnob
+
+@onready var journal_panel: PanelContainer = %JournalPanel
+@onready var journal_text: Label = %JournalText
+@onready var pause_panel: PanelContainer = %PausePanel
+@onready var keypad_panel: PanelContainer = %KeypadPanel
+@onready var keypad_display: Label = %KeypadDisplay
+@onready var damage_flash: ColorRect = %DamageFlash
+
+var _player: PlayerController
+var _active_safe: SafeBox = null
+var _entered_code: String = ""
+var _msg_timer: float = 0.0
+var _discovery_panel: PanelContainer
+var _discovery_title: Label
+var _discovery_body: Label
+var _discovery_host: Label
+var _discovery_timer: float = 0.0
+var _inv_label: Label
+var _tutorial_label: Label
+var _last_squad_text: String = ""
+var _joy_touch_id: int = -1
+var _look_touch_id: int = -1
+var _joy_origin: Vector2 = Vector2.ZERO
+var _joy_radius: float = 64.0
+var _last_look_pos: Vector2 = Vector2.ZERO
+
+func bind_player(p: PlayerController) -> void:
+	_player = p
+	_player.interact_prompt_changed.connect(_on_prompt_changed)
+	_player.stats_changed.connect(_on_stats_changed)
+	_player.safe_keypad_requested.connect(_open_keypad)
+
+func _ready() -> void:
+	theme = HorrorTheme.get_theme()
+	journal_panel.visible = false
+	pause_panel.visible = false
+	keypad_panel.visible = false
+	damage_flash.visible = false
+	msg_label.text = ""
+	GameManager.state_updated.connect(_refresh_hud)
+	GameManager.message_posted.connect(_show_message)
+	GameManager.discovery_triggered.connect(_show_discovery_card)
+	_build_discovery_card()
+	_build_minimal_strips()
+	_refresh_hud()
+
+func _build_minimal_strips() -> void:
+	# Compact live inventory readout directly beneath stamina/light bars
+	var top_left := get_node_or_null("TopLeft") as VBoxContainer
+	if top_left:
+		_inv_label = Label.new()
+		_inv_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_inv_label.add_theme_font_size_override("font_size", 12)
+		_inv_label.add_theme_color_override("font_color", Color(0.78, 0.84, 0.90, 0.92))
+		_inv_label.text = "Bag: Empty"
+		top_left.add_child(_inv_label)
+
+	# Subtle fading wake-up tutorial prompt (auto-hides once player finishes basic steps!)
+	_tutorial_label = Label.new()
+	_tutorial_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tutorial_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_tutorial_label.offset_left = 200
+	_tutorial_label.offset_right = -200
+	_tutorial_label.offset_top = -54
+	_tutorial_label.offset_bottom = -20
+	_tutorial_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tutorial_label.add_theme_font_size_override("font_size", 14)
+	_tutorial_label.add_theme_color_override("font_color", Color(0.95, 0.91, 0.76, 0.86))
+	add_child(_tutorial_label)
+
+func _build_discovery_card() -> void:
+	_discovery_panel = PanelContainer.new()
+	_discovery_panel.visible = false
+	_discovery_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_discovery_panel.offset_left = 120
+	_discovery_panel.offset_right = -120
+	_discovery_panel.offset_top = 132
+	_discovery_panel.offset_bottom = 286
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.035, 0.038, 0.06, 0.90)
+	sb.border_width_left = 3
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 1
+	sb.border_color = Color(0.95, 0.76, 0.30, 0.90)
+	sb.corner_radius_top_left = 6
+	sb.corner_radius_top_right = 6
+	sb.corner_radius_bottom_right = 6
+	sb.corner_radius_bottom_left = 6
+	sb.content_margin_left = 18.0
+	sb.content_margin_top = 10.0
+	sb.content_margin_right = 18.0
+	sb.content_margin_bottom = 10.0
+	_discovery_panel.add_theme_stylebox_override("panel", sb)
+	add_child(_discovery_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 4)
+	_discovery_panel.add_child(vb)
+
+	var row := HBoxContainer.new()
+	vb.add_child(row)
+	_discovery_title = Label.new()
+	_discovery_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_discovery_title.add_theme_color_override("font_color", Color(0.98, 0.84, 0.38))
+	_discovery_title.add_theme_font_size_override("font_size", 17)
+	row.add_child(_discovery_title)
+
+	var xbtn := Button.new()
+	xbtn.text = "CLOSE"
+	xbtn.custom_minimum_size = Vector2(72, 26)
+	xbtn.pressed.connect(func(): _discovery_panel.visible = false)
+	row.add_child(xbtn)
+
+	_discovery_body = Label.new()
+	_discovery_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_discovery_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_discovery_body.add_theme_color_override("font_color", Color(0.92, 0.91, 0.88))
+	_discovery_body.add_theme_font_size_override("font_size", 14)
+	vb.add_child(_discovery_body)
+
+	_discovery_host = Label.new()
+	_discovery_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_discovery_host.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_discovery_host.add_theme_color_override("font_color", Color(0.95, 0.38, 0.34))
+	_discovery_host.add_theme_font_size_override("font_size", 13)
+	vb.add_child(_discovery_host)
+
+func _show_discovery_card(title: String, history: String, personal: String, host_reaction: String) -> void:
+	if _discovery_panel == null:
+		return
+	_discovery_title.text = "CLUE DISCOVERED: %s  (%d/%d)" % [title, GameManager.collected_evidence.size(), GameManager.TOTAL_EVIDENCE_COUNT]
+	_discovery_body.text = "%s\n\"%s\"" % [history, personal]
+	_discovery_host.text = "⚠  " + host_reaction
+	_discovery_panel.visible = true
+	_discovery_timer = 7.5
+
+func _process(delta: float) -> void:
+	if _msg_timer > 0.0:
+		_msg_timer -= delta
+		if _msg_timer <= 0.0:
+			msg_label.text = ""
+	if _discovery_timer > 0.0:
+		_discovery_timer -= delta
+		if _discovery_timer <= 0.0 and _discovery_panel:
+			_discovery_panel.visible = false
+	# Keep Host mood readout live without redundant text rebuilds every frame
+	var captor := get_tree().get_first_node_in_group("captor")
+	if captor and captor.has_method("get_mood_text"):
+		var mood := str(captor.call("get_mood_text"))
+		var c := GameManager.get_active_character()
+		var next_text := "%s (%s)  |  Chances: %d/%d  |  Host: %s" % [c.display_name, c.trait_name, GameManager.attempts_left, GameManager.MAX_ATTEMPTS, mood]
+		if next_text != _last_squad_text:
+			_last_squad_text = next_text
+			squad_label.text = next_text
+
+	# Contextual bedroom tutorial prompt — fades away cleanly once player steps out & learns controls
+	if _tutorial_label:
+		var t := GameManager.tutorial_done
+		if not GameManager.bedroom_door_opened:
+			if not bool(t.get("moved", false)):
+				_tutorial_label.text = "WASD / Left Stick: Move   •   Mouse / Drag Right: Look"
+			elif not bool(t.get("flashlight_used", false)):
+				_tutorial_label.text = "Press [F] or LIGHT to toggle your Flashlight"
+			else:
+				_tutorial_label.text = "Approach the bedroom door & press [E] / ACT to unlatch it"
+			_tutorial_label.visible = true
+		elif not bool(t.get("crouched", false)) or not bool(t.get("sprinted", false)):
+			_tutorial_label.text = "[C] Crouch (Quieter)   •   [Shift] Run   •   Wardrobes / Beds: Hide"
+			_tutorial_label.visible = true
+		else:
+			_tutorial_label.visible = false
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause"):
+		if keypad_panel.visible:
+			_close_keypad()
+		elif journal_panel.visible:
+			_toggle_journal()
+		else:
+			_toggle_pause()
+	elif event.is_action_pressed("journal") and not pause_panel.visible and not keypad_panel.visible:
+		_toggle_journal()
+
+func _input(event: InputEvent) -> void:
+	# Multi-touch virtual joystick (left 40%) + camera drag look (right 60%)
+	if pause_panel.visible or journal_panel.visible or keypad_panel.visible:
+		return
+	if event is InputEventScreenTouch:
+		var vp_w := get_viewport_rect().size.x
+		if event.pressed:
+			if event.position.x < vp_w * 0.42 and _joy_touch_id == -1:
+				_joy_touch_id = event.index
+				_joy_origin = joy_base.global_position + joy_base.size * 0.5
+				_update_joystick(event.position)
+			elif event.position.x >= vp_w * 0.42 and _look_touch_id == -1:
+				_look_touch_id = event.index
+				_last_look_pos = event.position
+		else:
+			if event.index == _joy_touch_id:
+				_joy_touch_id = -1
+				_reset_joystick()
+			elif event.index == _look_touch_id:
+				_look_touch_id = -1
+	elif event is InputEventScreenDrag:
+		if event.index == _joy_touch_id:
+			_update_joystick(event.position)
+		elif event.index == _look_touch_id and _player:
+			var diff: Vector2 = event.position - _last_look_pos
+			_last_look_pos = event.position
+			_player.add_look_delta(diff.x, diff.y, true)
+
+func _update_joystick(pos: Vector2) -> void:
+	var offset := pos - _joy_origin
+	if offset.length() > _joy_radius:
+		offset = offset.normalized() * _joy_radius
+	joy_knob.position = joy_base.size * 0.5 - joy_knob.size * 0.5 + offset
+	if _player:
+		_player.touch_move_vec = offset / _joy_radius
+
+func _reset_joystick() -> void:
+	joy_knob.position = joy_base.size * 0.5 - joy_knob.size * 0.5
+	if _player:
+		_player.touch_move_vec = Vector2.ZERO
+
+func _refresh_hud() -> void:
+	obj_label.text = GameManager.get_current_objective_text()
+	ev_label.text = "Evidence: %d / %d" % [GameManager.collected_evidence.size(), GameManager.TOTAL_EVIDENCE_COUNT]
+	var c := GameManager.get_active_character()
+	_last_squad_text = "%s (%s)  |  Chances: %d/%d" % [c.display_name, c.trait_name, GameManager.attempts_left, GameManager.MAX_ATTEMPTS]
+	squad_label.text = _last_squad_text
+	if _inv_label:
+		if GameManager.inventory.is_empty():
+			_inv_label.text = "Bag: Empty"
+		else:
+			var parts: Array[String] = []
+			for k in GameManager.inventory.keys():
+				var it := RosterCatalog.make_item(str(k))
+				var cnt := int(GameManager.inventory[k])
+				parts.append("%s%s" % [it.display_name, (" x%d" % cnt if cnt > 1 else "")])
+			_inv_label.text = "Bag: " + "  •  ".join(parts)
+	throw_btn.text = "THROW (%d)" % GameManager.get_item_count("bottle")
+
+func _show_message(text: String, duration: float) -> void:
+	msg_label.text = text
+	_msg_timer = duration
+
+func flash_caught() -> void:
+	damage_flash.visible = true
+	damage_flash.modulate.a = 0.85
+	var tw := create_tween()
+	tw.tween_property(damage_flash, "modulate:a", 0.0, 0.85)
+	tw.tween_callback(func(): damage_flash.visible = false)
+
+func _on_prompt_changed(prompt: String, has_target: bool) -> void:
+	prompt_label.text = prompt
+	interact_btn.modulate = Color(1.0, 0.92, 0.52) if has_target else Color(0.85, 0.85, 0.85, 0.72)
+
+func _on_stats_changed(stamina: float, battery: float, _crouching: bool, _hidden: bool, _fl_on: bool) -> void:
+	stamina_bar.value = stamina * 100.0
+	battery_bar.value = battery * 100.0
+
+func _on_interact_pressed() -> void:
+	if _player:
+		_player.do_interact()
+
+func _on_crouch_pressed() -> void:
+	if _player:
+		_player.toggle_crouch()
+
+func _on_sprint_down() -> void:
+	if _player:
+		_player.touch_sprint_held = true
+
+func _on_sprint_up() -> void:
+	if _player:
+		_player.touch_sprint_held = false
+
+func _on_flashlight_pressed() -> void:
+	if _player:
+		_player.toggle_flashlight()
+
+func _on_throw_pressed() -> void:
+	if _player:
+		_player.throw_distraction()
+
+func _on_journal_btn_pressed() -> void:
+	_toggle_journal()
+
+func _toggle_journal() -> void:
+	var open := not journal_panel.visible
+	journal_panel.visible = open
+	if open:
+		_populate_journal()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if _player:
+			_player.set_controls_locked(true)
+	else:
+		if OS.get_name() != "Android":
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if _player:
+			_player.set_controls_locked(false)
+
+func _populate_journal() -> void:
+	var c := GameManager.get_active_character()
+	var lines: Array[String] = [
+		"OBJECTIVE: " + GameManager.get_current_objective_text(),
+		"STUDY SAFE CODE: " + GameManager.get_visible_safe_code_hint(),
+		"",
+		"--- YOUR CHARACTER ---",
+		"• %s — %s" % [c.display_name, c.role_title],
+		"  Trait (%s): %s" % [c.trait_name, c.trait_description],
+		"  Past Secret: %s" % c.past_secret,
+		"  Chances Remaining: %d / %d" % [GameManager.attempts_left, GameManager.MAX_ATTEMPTS],
+	]
+	lines.append("")
+	lines.append("--- INVENTORY ---")
+	if GameManager.inventory.is_empty():
+		lines.append("(Empty)")
+	else:
+		for k in GameManager.inventory.keys():
+			var item := RosterCatalog.make_item(str(k))
+			lines.append("• %s x%d — %s" % [item.display_name, int(GameManager.inventory[k]), item.short_description])
+	lines.append("")
+	lines.append("--- WHAT REALLY HAPPENED (%d / %d CLUES) ---" % [GameManager.collected_evidence.size(), GameManager.TOTAL_EVIDENCE_COUNT])
+	var ch_id := GameManager.get_active_character().id
+	for eid in GameManager.collected_evidence:
+		var d := StoryData.get_evidence_discovery(eid, ch_id)
+		lines.append("✓ %s\n   %s\n   \"%s\"" % [str(d["title"]), str(d["history"]), str(d["personal"])])
+	journal_text.text = "\n".join(lines)
+
+func _toggle_pause() -> void:
+	var open := not pause_panel.visible
+	pause_panel.visible = open
+	get_tree().paused = open
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else (Input.MOUSE_MODE_CAPTURED if OS.get_name() != "Android" else Input.MOUSE_MODE_VISIBLE)
+	pause_toggled.emit(open)
+
+func _on_resume_pressed() -> void:
+	_toggle_pause()
+
+func _on_menu_pressed() -> void:
+	GameManager.auto_save(_player)
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
+
+func _open_keypad(safe_ref: SafeBox) -> void:
+	_active_safe = safe_ref
+	_entered_code = ""
+	keypad_display.text = "_ _ _"
+	keypad_panel.visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if _player:
+		_player.set_controls_locked(true)
+
+func _close_keypad() -> void:
+	keypad_panel.visible = false
+	_active_safe = null
+	if OS.get_name() != "Android":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if _player:
+		_player.set_controls_locked(false)
+
+func _on_digit_pressed(d: String) -> void:
+	if _entered_code.length() >= 3:
+		return
+	AudioManager.play_sfx("click", -6.0, 1.0 + _entered_code.length() * 0.1)
+	_entered_code += d
+	var padded := _entered_code
+	while padded.length() < 3:
+		padded += "_"
+	keypad_display.text = "%s %s %s" % [padded[0], padded[1], padded[2]]
+	if _entered_code.length() == 3 and _active_safe:
+		var ok := _active_safe.try_code(_entered_code)
+		if ok:
+			_close_keypad()
+		else:
+			_entered_code = ""
+			keypad_display.text = "_ _ _"
+
+func _on_keypad_clear_pressed() -> void:
+	_entered_code = ""
+	keypad_display.text = "_ _ _"

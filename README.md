@@ -1,0 +1,32 @@
+# LOCKED INSIDE
+
+A low-poly psychological horror escape game built with **Godot 4.7** (`GL Compatibility`), designed for Android mobile and desktop/web browsers.
+
+## Story & Features
+- **Choose 1 of 3 Playable Characters** (all native Mixamo-rigged):
+  - **Ananya** — *The Reporter* (`Sharp Eye`: detects evidence from farther away)
+  - **Meera** — *The Runner* (`Silent Steps`: 35% quieter footsteps, +12% sprint speed)
+  - **Kavya** — *The Mechanic* (`Resourceful`: reveals 2 Study Safe digits, longer battery & stamina)
+- **7-Shot Cinematic Introduction** (~30s): Isolated street arrival → candle-lit lunch table → ambush → corridor carry → locked bedroom → wake-up realization.
+- **4-Floor Mansion:** Basement (Boiler Room & Wine Cellar), Ground Floor, Upper Floor, and Attic Loft — all connected via stairs and a baked 328-polygon NavigationMesh.
+- **4 Connected Escape Objectives:**
+  1. Crowbar (Kitchen) → Pry Front Door boards
+  2. Fuse Cartridge (Dining Hall) → Basement Boiler Breaker Box
+  3. Safe Code (Master Bedroom) → Study Safe → Main Door Key
+  4. Bolt Cutters (Basement Boiler Room) → Exterior Yard Gate → Phone Booth
+- **4 Evidence Clues & Reactive Host AI:** Personalized clues tied to each character's past escalate the Host's alertness, sight range, speed, and voice reactions.
+- **Stealth & Audio:** Hiding spots (wardrobes, beds, lockers), crouching, flashlight toggle, throwable glass bottles, and **31 ElevenLabs SFX, soundtrack loops, and character/narrator voice lines**.
+- **3 Cinematic Endings & Save System:** `Full Justice` (4/4 proof), `Weak Case` (0–3/4 proof), and `Captured` (3 chances lost, dining-table invitation reveal), plus `New Game` / `Continue` JSON persistence.
+
+## Controls
+- **Desktop / Web:** `WASD` Move · Mouse Look (click canvas) · `E` Interact · `C` Crouch · `Shift` Sprint · `F` Flashlight · `G` Throw Bottle · `J` Case File · `Esc` Pause
+- **Mobile / Touch:** Left Virtual Joystick · Right-Side Drag Look · On-Screen Thumb Action Buttons
+
+## Building from Source
+1. Open the project in **Godot 4.7.2**.
+2. Use the presets in `export_presets.cfg`:
+   - `Android` → `build/LockedInside.apk` (arm64-v8a debug-signed)
+   - `Web` → `build/web/index.html` (single-threaded HTML5/WebGL2)
+
+## Credits
+See [assets/CREDITS.md](assets/CREDITS.md) for CC0, MIT, CC BY 4.0, and audio attributions.
