@@ -79,6 +79,7 @@ func _ready() -> void:
 	_build_doors()
 	_build_hiding_spots()
 	_build_furniture_and_props()
+	_build_horror_atmosphere_details()
 	_build_puzzles_and_items()
 	_build_lights()
 	_build_police_ending_zone()
@@ -148,20 +149,26 @@ func _spawn_gltf(path: String, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, sc
 	return inst
 
 func _init_materials() -> void:
-	_mat_floor_wood = _make_textured_mat("res://assets/textures/wood_floor.jpg", Color(0.62, 0.55, 0.48), 0.44, 0.88)
-	_mat_floor_tile = _make_textured_mat("res://assets/textures/floor_tile.jpg", Color(0.62, 0.65, 0.66), 0.50, 0.78)
-	_mat_floor_conc = _make_textured_mat("res://assets/textures/wall_concrete.jpg", Color(0.52, 0.54, 0.56), 0.36, 0.94)
-	_mat_floor_stone = _make_textured_mat("res://assets/textures/floor_stone.jpg", Color(0.56, 0.56, 0.58), 0.42, 0.95)
-	_mat_floor_carpet = _make_textured_mat("res://assets/textures/floor_carpet.jpg", Color(0.46, 0.24, 0.24), 0.55, 0.98)
-	_mat_floor_ext = _make_textured_mat("res://assets/textures/ground_grass.jpg", Color(0.44, 0.50, 0.42), 0.32, 0.98)
-	_mat_wall_int = _make_textured_mat("res://assets/textures/wall_plaster.jpg", Color(0.64, 0.60, 0.54), 0.38, 0.94)
-	_mat_wall_paper = _make_textured_mat("res://assets/textures/wall_wallpaper.jpg", Color(0.60, 0.54, 0.50), 0.42, 0.92)
-	_mat_wall_panel = _make_textured_mat("res://assets/textures/wall_woodpanel.jpg", Color(0.54, 0.44, 0.36), 0.40, 0.92)
-	_mat_wall_ext = _make_textured_mat("res://assets/textures/wall_brick.jpg", Color(0.56, 0.49, 0.46), 0.40, 0.94)
-	_mat_wall_cell = _make_textured_mat("res://assets/textures/wall_concrete.jpg", Color(0.56, 0.58, 0.62), 0.40, 0.92)
-	_mat_wood_dark = PlaceholderModels.make_mat(Color(0.20, 0.14, 0.09), 0.90)
-	_mat_wood_mid = PlaceholderModels.make_mat(Color(0.35, 0.24, 0.15), 0.88)
-	_mat_metal_dark = PlaceholderModels.make_mat(Color(0.18, 0.20, 0.22), 0.60)
+	# Rich reference-inspired horror palette with crisp glossy-vs-matte roughness contrast!
+	# Varnished dark mahogany wood floor (0.50 roughness catches flashlight sheen like Ref #1/#2)
+	_mat_floor_wood = _make_textured_mat("res://assets/textures/wood_floor.jpg", Color(0.46, 0.36, 0.28), 0.48, 0.50)
+	_mat_floor_tile = _make_textured_mat("res://assets/textures/floor_tile.jpg", Color(0.52, 0.54, 0.55), 0.50, 0.55)
+	_mat_floor_conc = _make_textured_mat("res://assets/textures/wall_concrete.jpg", Color(0.42, 0.44, 0.47), 0.36, 0.90)
+	_mat_floor_stone = _make_textured_mat("res://assets/textures/floor_stone.jpg", Color(0.46, 0.47, 0.49), 0.42, 0.88)
+	# Deep crimson-oxblood mansion carpet (Ref #5)
+	_mat_floor_carpet = _make_textured_mat("res://assets/textures/floor_carpet.jpg", Color(0.42, 0.14, 0.15), 0.60, 0.98)
+	_mat_floor_ext = _make_textured_mat("res://assets/textures/ground_grass.jpg", Color(0.32, 0.38, 0.32), 0.32, 0.98)
+	# Dusty muted sage-blue plaster walls on Ground Floor (Ref #3!)
+	_mat_wall_int = _make_textured_mat("res://assets/textures/wall_plaster.jpg", Color(0.44, 0.50, 0.52), 0.40, 0.92)
+	# Deep burgundy-brown Victorian wallpaper on Upper Floor (Ref #1 & #5!)
+	_mat_wall_paper = _make_textured_mat("res://assets/textures/wall_wallpaper.jpg", Color(0.46, 0.26, 0.25), 0.45, 0.90)
+	# Aged dark walnut timber paneling in Attic (Ref #1/#2!)
+	_mat_wall_panel = _make_textured_mat("res://assets/textures/wall_woodpanel.jpg", Color(0.40, 0.30, 0.23), 0.42, 0.72)
+	_mat_wall_ext = _make_textured_mat("res://assets/textures/wall_brick.jpg", Color(0.44, 0.38, 0.36), 0.40, 0.94)
+	_mat_wall_cell = _make_textured_mat("res://assets/textures/wall_concrete.jpg", Color(0.42, 0.45, 0.49), 0.40, 0.90)
+	_mat_wood_dark = PlaceholderModels.make_mat(Color(0.14, 0.09, 0.06), 0.56)
+	_mat_wood_mid = PlaceholderModels.make_mat(Color(0.26, 0.17, 0.11), 0.62)
+	_mat_metal_dark = PlaceholderModels.make_mat(Color(0.14, 0.15, 0.17), 0.48)
 	_mat_bulb_off = PlaceholderModels.make_mat(Color(0.35, 0.33, 0.28), 0.6)
 	_mat_bulb_on = PlaceholderModels.make_mat(Color(1.0, 0.88, 0.60), 0.2, Color(1.0, 0.82, 0.45), 2.4, true)
 
@@ -169,13 +176,20 @@ func _setup_environment() -> void:
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.032, 0.038, 0.062)
+	env.background_color = Color(0.015, 0.018, 0.028)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.28, 0.32, 0.42)
-	env.ambient_light_energy = 0.34
+	# Deep moody horror darkness with slight warm umber fill (matches Ref #1-#5!)
+	env.ambient_light_color = Color(0.26, 0.23, 0.21)
+	env.ambient_light_energy = 0.14
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.08
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 0.98
+	env.adjustment_contrast = 1.15
+	env.adjustment_saturation = 0.86
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.045, 0.055, 0.088)
-	env.fog_density = 0.026
+	env.fog_light_color = Color(0.022, 0.024, 0.032)
+	env.fog_density = 0.034
 	we.environment = env
 	add_child(we)
 
@@ -233,6 +247,17 @@ func _add_wall_segment(x1: float, z1: float, x2: float, z2: float, y_base: float
 	var dir := delta / length
 	var angle_y := atan2(-dir.z, dir.x)
 
+	# Visual Victorian wainscoting chair-rail & dark baseboard trim on interior walls (Ref #1/#3/#4)!
+	var is_mansion_wall := (thick <= INT_T + 0.02 or y_base >= 0.0) and not wall_name.begins_with("Fence") and not wall_name.begins_with("Ext")
+	if is_mansion_wall and door_center_t < 0.0:
+		var t_mid := (p1 + p2) * 0.5
+		var base_m := PlaceholderModels.add_box(_decor_root, Vector3(length, 0.14, thick + 0.05), t_mid + Vector3(0, y_base + 0.07, 0), _mat_wood_dark, wall_name + "_Base")
+		base_m.rotation.y = angle_y
+		var rail_m := PlaceholderModels.add_box(_decor_root, Vector3(length, 0.07, thick + 0.045), t_mid + Vector3(0, y_base + 0.96, 0), _mat_wood_mid, wall_name + "_Rail")
+		rail_m.rotation.y = angle_y
+		var crown_m := PlaceholderModels.add_box(_decor_root, Vector3(length, 0.12, thick + 0.06), t_mid + Vector3(0, y_base + height - 0.06, 0), _mat_wood_dark, wall_name + "_Crown")
+		crown_m.rotation.y = angle_y
+
 	if door_center_t < 0.0:
 		var mid := (p1 + p2) * 0.5 + Vector3(0, y_base + height * 0.5, 0)
 		var b := _add_solid_box(_nav_geo_root, Vector3(length, height, thick), mid, mat, wall_name, true)
@@ -241,6 +266,13 @@ func _add_wall_segment(x1: float, z1: float, x2: float, z2: float, y_base: float
 
 	var hole_start := maxf(0.0, door_center_t - door_w * 0.5)
 	var hole_end := minf(length, door_center_t + door_w * 0.5)
+	# Thick Victorian doorway casing molding framing every door opening (Ref #3!)
+	var cas_l := PlaceholderModels.add_box(_decor_root, Vector3(0.14, door_h + 0.12, thick + 0.09), p1 + dir * hole_start + Vector3(0, y_base + door_h * 0.5, 0), _mat_wood_dark, wall_name + "_CasL")
+	cas_l.rotation.y = angle_y
+	var cas_r := PlaceholderModels.add_box(_decor_root, Vector3(0.14, door_h + 0.12, thick + 0.09), p1 + dir * hole_end + Vector3(0, y_base + door_h * 0.5, 0), _mat_wood_dark, wall_name + "_CasR")
+	cas_r.rotation.y = angle_y
+	var cas_t := PlaceholderModels.add_box(_decor_root, Vector3(door_w + 0.28, 0.18, thick + 0.11), p1 + dir * ((hole_start + hole_end) * 0.5) + Vector3(0, y_base + door_h + 0.07, 0), _mat_wood_dark, wall_name + "_CasT")
+	cas_t.rotation.y = angle_y
 	if hole_start > 0.05:
 		var pos1 := p1 + dir * (hole_start * 0.5) + Vector3(0, y_base + height * 0.5, 0)
 		var b1 := _add_solid_box(_nav_geo_root, Vector3(hole_start, height, thick), pos1, mat, wall_name + "_A", true)
@@ -653,6 +685,63 @@ func _spawn_pickup(item_id: String, pos: Vector3, pickup_id: String = "") -> voi
 	p.position = pos
 	_interact_root.add_child(p)
 
+func _build_horror_atmosphere_details() -> void:
+	## Reference-style mansion storytelling props: framed wall paintings, warm wall sconces,
+	## and dark ceiling fans/fixtures (shadowless & ultra-lightweight for mobile!).
+	var mat_canvas_cols := [
+		PlaceholderModels.make_mat(Color(0.16, 0.14, 0.13), 0.90),
+		PlaceholderModels.make_mat(Color(0.20, 0.13, 0.12), 0.92),
+		PlaceholderModels.make_mat(Color(0.14, 0.17, 0.18), 0.88),
+	]
+	var paintings := [
+		[Vector3(-3.82, 1.55, 10.1), Vector3(0, 90, 0), 0.78],   # Foyer West
+		[Vector3(-3.82, 1.55, -2.5), Vector3(0, 90, 0), 0.82],   # Back Hall
+		[Vector3(-10.75, 1.60, 7.6), Vector3(0, 90, 0), 0.92],   # Living Room
+		[Vector3(-10.75, 1.60, -0.5), Vector3(0, 90, 0), 0.95],  # Dining Hall
+		[Vector3(-1.4, 1.55, -11.72), Vector3(0, 0, 0), 0.88],   # Locked Bedroom
+		[Vector3(-3.82, FLOOR2_Y + 1.58, -9.2), Vector3(0, 90, 0), 0.86], # Upper Hall
+		[Vector3(-10.75, FLOOR2_Y + 1.58, -7.2), Vector3(0, 90, 0), 0.95], # Master Bedroom (Ref #4!)
+		[Vector3(-10.75, FLOOR2_Y + 1.58, 7.5), Vector3(0, 90, 0), 0.88],  # Study
+	]
+	for i in range(paintings.size()):
+		var pt: Array = paintings[i]
+		var pos: Vector3 = pt[0]
+		var rot: Vector3 = pt[1]
+		var scl: float = pt[2]
+		_spawn_gltf("res://assets/models/polyfork/picture_frame.glb", pos, rot, Vector3.ONE * scl, "WallArt_%d" % i)
+		var c_back := PlaceholderModels.add_box(_decor_root, Vector3(0.46 * scl, 0.78 * scl, 0.04), pos + Vector3(0, 0.04, 0), mat_canvas_cols[i % mat_canvas_cols.size()], "ArtCanvas_%d" % i)
+		c_back.rotation_degrees = rot
+
+	# Warm tungsten wall sconces casting moody golden pools onto sage/burgundy walls (Ref #1/#3/#5!)
+	var sconce_spots := [
+		[Vector3(-3.75, 1.85, 6.2), Vector3(0, 90, 0)],          # Foyer
+		[Vector3(-3.75, 1.85, -1.5), Vector3(0, 90, 0)],         # Back Hall
+		[Vector3(-3.75, 1.85, -9.8), Vector3(0, 90, 0)],         # Bedroom
+		[Vector3(-3.75, FLOOR2_Y + 1.85, -5.2), Vector3(0, 90, 0)], # Upper Hall N
+		[Vector3(-3.75, FLOOR2_Y + 1.85, 5.2), Vector3(0, 90, 0)],  # Upper Hall S
+	]
+	var mat_shade := PlaceholderModels.make_mat(Color(1.0, 0.86, 0.62), 0.4, Color(1.0, 0.72, 0.36), 2.2, true)
+	for i in range(sconce_spots.size()):
+		var sp: Array = sconce_spots[i]
+		var spos: Vector3 = sp[0]
+		PlaceholderModels.add_box(_decor_root, Vector3(0.10, 0.24, 0.10), spos, _mat_metal_dark, "SconceArm_%d" % i)
+		PlaceholderModels.add_cyl(_decor_root, 0.09, 0.16, spos + Vector3(0.08, 0.12, 0), mat_shade, "SconceShade_%d" % i, 6)
+		var sl := OmniLight3D.new()
+		sl.position = spos + Vector3(0.32, 0.06, 0)
+		sl.light_color = Color(1.0, 0.72, 0.38)
+		sl.light_energy = 1.25
+		sl.omni_range = 6.2
+		sl.shadow_enabled = false
+		add_child(sl)
+
+	# Dark vintage ceiling fan silhouettes in Living, Dining & Bedroom (Ref #2!)
+	for fp in [Vector3(-7.6, 2.74, 7.6), Vector3(-7.6, 2.74, -0.5), Vector3(-1.4, 2.74, -7.8)]:
+		PlaceholderModels.add_cyl(_decor_root, 0.05, 0.28, fp - Vector3(0, 0.12, 0), _mat_metal_dark, "FanRod", 6)
+		PlaceholderModels.add_cyl(_decor_root, 0.18, 0.10, fp - Vector3(0, 0.28, 0), _mat_wood_dark, "FanHub", 8)
+		for b in range(4):
+			var blade := PlaceholderModels.add_box(_decor_root, Vector3(1.15, 0.025, 0.16), fp - Vector3(0, 0.28, 0), _mat_wood_dark, "FanBlade_%d" % b)
+			blade.rotation_degrees.y = b * 90.0 + 25.0
+
 func _build_puzzles_and_items() -> void:
 	# Core Escape Tools spread across Basement, Ground & Upper Floors!
 	_spawn_pickup("crowbar", Vector3(10.2, 0.88, 6.4), "tool_crowbar")                 # Kitchen counter (Ground)
@@ -721,9 +810,9 @@ func _build_lights() -> void:
 		b.add_to_group("house_bulbs")
 		var light := OmniLight3D.new()
 		light.position = bp - Vector3(0, 0.22, 0)
-		light.light_color = Color(1.0, 0.82, 0.56)
-		light.light_energy = 0.30
-		light.omni_range = 10.5
+		light.light_color = Color(1.0, 0.76, 0.44)
+		light.light_energy = 0.42
+		light.omni_range = 7.8
 		light.shadow_enabled = false
 		add_child(light)
 		_emergency_lights.append(light)

@@ -79,11 +79,11 @@ func _build_rig() -> void:
 	flashlight = SpotLight3D.new()
 	flashlight.name = "Flashlight"
 	flashlight.position = Vector3(0.18, -0.10, -0.15)
-	flashlight.light_color = Color(1.0, 0.94, 0.80)
-	flashlight.light_energy = 2.6
-	flashlight.spot_range = 16.5
-	flashlight.spot_angle = 36.0
-	flashlight.spot_attenuation = 1.15
+	flashlight.light_color = Color(1.0, 0.91, 0.72)
+	flashlight.light_energy = 4.2
+	flashlight.spot_range = 20.5
+	flashlight.spot_angle = 31.0
+	flashlight.spot_attenuation = 1.55
 	flashlight.shadow_enabled = false
 	head.add_child(flashlight)
 
@@ -230,7 +230,7 @@ func _update_flashlight(delta: float) -> void:
 		var low_flicker := 1.0
 		if battery < 0.15 and flashlight_on:
 			low_flicker = 0.55 + 0.45 * absf(sin(Time.get_ticks_msec() * 0.02))
-		flashlight.light_energy = 2.6 * low_flicker
+		flashlight.light_energy = 4.2 * low_flicker
 
 func _update_interact_ray() -> void:
 	if is_hidden and _hiding_spot_ref is Interactable:

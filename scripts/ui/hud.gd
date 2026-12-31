@@ -35,6 +35,7 @@ var _discovery_host: Label
 var _discovery_timer: float = 0.0
 var _inv_label: Label
 var _tutorial_label: Label
+var _vignette_mat: ShaderMaterial
 var _last_squad_text: String = ""
 var _joy_touch_id: int = -1
 var _look_touch_id: int = -1
@@ -60,7 +61,42 @@ func _ready() -> void:
 	GameManager.discovery_triggered.connect(_show_discovery_card)
 	_build_discovery_card()
 	_build_minimal_strips()
+	_build_horror_overlay()
 	_refresh_hud()
+
+func _build_horror_overlay() -> void:
+	# Ultra-cheap single-pass vignette + film grain matching reference horror screenshots
+	var sh_path := "res://assets/ui/shaders/horror_vignette.gdshader"
+	if ResourceLoader.exists(sh_path):
+		var vig := ColorRect.new()
+		vig.name = "HorrorVignette"
+		vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vig.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_vignette_mat = ShaderMaterial.new()
+		_vignette_mat.shader = load(sh_path)
+		vig.material = _vignette_mat
+		add_child(vig)
+		move_child(vig, 0) # Behind UI text & touch buttons!
+
+	# Subtle crisp cinematic outline & bottom placement on subtitle messages (Ref #4!)
+	msg_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	msg_label.offset_left = 150
+	msg_label.offset_right = -150
+	msg_label.offset_top = -126
+	msg_label.offset_bottom = -64
+	msg_label.add_theme_color_override("font_color", Color(0.97, 0.96, 0.93))
+	msg_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	msg_label.add_theme_constant_override("outline_size", 4)
+	msg_label.add_theme_font_size_override("font_size", 18)
+
+	# Refine chunky crosshair square into a sleek minimal horror reticle dot (Ref #3!)
+	var cross := get_node_or_null("Crosshair") as ColorRect
+	if cross:
+		cross.offset_left = -2.0
+		cross.offset_top = -2.0
+		cross.offset_right = 2.0
+		cross.offset_bottom = 2.0
+		cross.color = Color(1.0, 0.98, 0.92, 0.62)
 
 func _build_minimal_strips() -> void:
 	# Compact live inventory readout directly beneath stamina/light bars
@@ -171,6 +207,12 @@ func _process(delta: float) -> void:
 		if next_text != _last_squad_text:
 			_last_squad_text = next_text
 			squad_label.text = next_text
+	if _vignette_mat and _player and captor:
+		var d := _player.global_position.distance_to((captor as Node3D).global_position)
+		var danger := clampf(1.0 - (d / 13.0), 0.0, 1.0)
+		if int(captor.get("state")) == 2: # CHASE
+			danger = maxf(danger, 0.78)
+		_vignette_mat.set_shader_parameter("danger_amount", danger)
 
 	# Contextual bedroom tutorial prompt — fades away cleanly once player steps out & learns controls
 	if _tutorial_label:
