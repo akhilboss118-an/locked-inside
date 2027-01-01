@@ -180,7 +180,7 @@ func interact(player: Node) -> void:
 			if is_open and not GameManager.bedroom_door_opened:
 				GameManager.bedroom_door_opened = true
 				GameManager.mark_tutorial_done("door_opened")
-				GameManager.post_message("Bedroom open! All 4 Evidence spots are now marked (◆) — check Case File [J] anytime.", 5.0)
+				GameManager.post_message("Bedroom open! Unlock the Main Front Door to escape — stay quiet [C].", 4.4)
 				GameManager.state_updated.emit()
 				GameManager.auto_save(player as Node3D)
 		DoorKind.FRONT_EXIT:
@@ -215,7 +215,13 @@ func interact(player: Node) -> void:
 				return
 			_toggle_open(player)
 			if is_open:
-				GameManager.post_message("You broke out! Cut the Yard Gate and reach the Police Callbox!", 3.5)
+				if not GameManager.main_door_opened:
+					GameManager.main_door_opened = true
+					GameManager.post_message("Main Door open! All 4 Evidence spots are now marked (◆) — check [J], then cut the Yard Gate!", 5.2)
+					GameManager.state_updated.emit()
+					GameManager.auto_save(player as Node3D)
+				else:
+					GameManager.post_message("Yard ahead! Cut the Yard Gate chain to reach the Police Callbox.", 3.5)
 		DoorKind.YARD_GATE:
 			if not GameManager.yard_gate_unlocked:
 				if GameManager.has_item("bolt_cutters"):

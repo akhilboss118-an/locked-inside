@@ -202,13 +202,20 @@ func _run_tests() -> void:
 	_assert_true(joy_node != null and joy_node.visible and pad_node != null and pad_node.visible, "Mobile JoyBase & ActionPad controls visible on screen")
 	var ev_layer := world.find_child("EvidenceMarkersLayer", true, false) as Control
 	_assert_true(ev_layer != null and world.find_child("EvMarker_ev_newspaper", true, false) != null and world.find_child("EvMarker_ev_ledger", true, false) != null, "All 4 evidence waypoint markers built")
-	gm.set("bedroom_door_opened", false)
-	await process_frame
-	_assert_true(ev_layer != null and not ev_layer.visible, "Evidence markers hidden while locked inside bedroom")
 	gm.set("bedroom_door_opened", true)
+	gm.set("main_door_opened", false)
 	await process_frame
-	_assert_true(ev_layer != null and ev_layer.visible, "Evidence markers reveal immediately after opening bedroom door")
+	_assert_true(ev_layer != null and not ev_layer.visible, "Evidence markers stay hidden until Main Front Door is opened")
+	gm.set("main_door_opened", true)
+	await process_frame
+	_assert_true(ev_layer != null and ev_layer.visible, "Evidence markers reveal immediately after opening Main Front Door")
+	gm.set("main_door_opened", false)
 	gm.set("bedroom_door_opened", false)
+	# Verify both 1.5m yard side gaps are hermetically sealed (only exit is chained Yard Gate!)
+	var sp := (world as Node3D).get_world_3d().direct_space_state
+	var hit_w := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-11.75, 1.0, 14.0), Vector3(-11.75, 1.0, 9.0), 1))
+	var hit_e := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(11.75, 1.0, 14.0), Vector3(11.75, 1.0, 9.0), 1))
+	_assert_true(not hit_w.is_empty() and not hit_e.is_empty(), "Yard side gaps sealed — only opening is the Yard Gate")
 	_assert_true(captor != null and float(captor.get("patrol_speed")) <= 1.3, "Host patrols at slow ominous pace (%.2f)" % (float(captor.get("patrol_speed")) if captor else 0.0))
 	# Verify Host can automatically open closed interior doors instead of getting stuck
 	var closed_int: Node = null

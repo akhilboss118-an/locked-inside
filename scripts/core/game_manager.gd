@@ -95,6 +95,7 @@ var host_escalation: int = 0  # 0 (Calm) .. 4 (Furious)
 
 ## Connected lockdown escape plan progress
 var bedroom_door_opened: bool = false
+var main_door_opened: bool = false
 var front_boards_removed: bool = false
 var power_restored: bool = false
 var front_key_unlocked: bool = false
@@ -151,6 +152,7 @@ func start_new_run() -> void:
 	tutorial_done.clear()
 	host_escalation = 0
 	bedroom_door_opened = false
+	main_door_opened = false
 	front_boards_removed = false
 	power_restored = false
 	front_key_unlocked = false
@@ -207,6 +209,7 @@ func restore_from_save(data: Dictionary) -> void:
 
 	var obj: Dictionary = data.get("objectives", {})
 	bedroom_door_opened = bool(obj.get("bedroom_door_opened", false))
+	main_door_opened = bool(obj.get("main_door_opened", false))
 	front_boards_removed = bool(obj.get("front_boards_removed", false))
 	power_restored = bool(obj.get("power_restored", false))
 	front_key_unlocked = bool(obj.get("front_key_unlocked", false))

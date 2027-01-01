@@ -441,10 +441,20 @@ func _build_ground_and_yard() -> void:
 	_spawn_gltf("res://assets/models/city/grass-trees-tall.glb", Vector3(-26.0, 0.0, 14.0), Vector3.ZERO, Vector3(6.5, 6.5, 6.5), "FarTreesW")
 	_spawn_gltf("res://assets/models/city/grass-trees-tall.glb", Vector3(26.0, 0.0, 14.0), Vector3.ZERO, Vector3(6.5, 6.5, 6.5), "FarTreesE")
 
-	# Fenced yard perimeter + barbed wire + street barricades
-	_add_wall_segment(-12.5, 12.0, -12.5, 18.5, 0.0, 2.3, 0.24, _mat_wall_ext, "FenceW")
-	_add_wall_segment(12.5, 12.0, 12.5, 18.5, 0.0, 2.3, 0.24, _mat_wall_ext, "FenceE")
-	_add_wall_segment(-12.5, 18.5, 12.5, 18.5, 0.0, 2.3, 0.24, _mat_wall_ext, "FenceS", 12.5, 2.1, 2.3)
+	# Hermetically sealed yard perimeter — ONLY opening to the street is the chained Yard Gate!
+	_add_wall_segment(-12.5, 11.85, -12.5, 18.65, 0.0, 2.5, 0.28, _mat_wall_ext, "FenceW")
+	_add_wall_segment(12.5, 11.85, 12.5, 18.65, 0.0, 2.5, 0.28, _mat_wall_ext, "FenceE")
+	# Seal both 1.5m side gaps between the mansion corners (±11.0) and side fences (±12.5)!
+	_add_wall_segment(-12.64, 12.0, -10.85, 12.0, 0.0, 2.5, 0.34, _mat_wall_ext, "FenceSealW")
+	_add_wall_segment(10.85, 12.0, 12.64, 12.0, 0.0, 2.5, 0.34, _mat_wall_ext, "FenceSealE")
+	_add_wall_segment(-12.64, 18.5, 12.64, 18.5, 0.0, 2.5, 0.28, _mat_wall_ext, "FenceS", 12.64, 2.05, 2.22)
+	# Invisible upper-bound barrier sealing all perimeter walls & corners up to Y=4.5
+	_add_col_only(Vector3(0.35, 4.5, 7.2), Vector3(-12.5, 2.25, 15.25), "FenceSealColW")
+	_add_col_only(Vector3(0.35, 4.5, 7.2), Vector3(12.5, 2.25, 15.25), "FenceSealColE")
+	_add_col_only(Vector3(2.2, 4.5, 0.4), Vector3(-11.75, 2.25, 12.0), "FenceGapColW")
+	_add_col_only(Vector3(2.2, 4.5, 0.4), Vector3(11.75, 2.25, 12.0), "FenceGapColE")
+	_add_col_only(Vector3(11.6, 4.5, 0.35), Vector3(-6.85, 2.25, 18.5), "FenceFrontColW")
+	_add_col_only(Vector3(11.6, 4.5, 0.35), Vector3(6.85, 2.25, 18.5), "FenceFrontColE")
 	for fx in [-10.8, -8.4, -6.0, -3.6, -2.0, 2.0, 3.6, 6.0, 8.4, 10.8]:
 		if absf(fx) >= 2.2:
 			_spawn_gltf("res://assets/models/homely_house/fence_straight_long.gltf", Vector3(fx, 0.0, 18.72), Vector3.ZERO, Vector3(0.96, 1.35, 1.0), "DecFence_%d" % int(fx))

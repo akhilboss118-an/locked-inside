@@ -317,7 +317,7 @@ func _update_evidence_markers() -> void:
 	if _ev_marker_layer == null:
 		return
 	var show_markers := (
-		GameManager.bedroom_door_opened
+		GameManager.main_door_opened
 		and _player != null
 		and _player.camera != null
 		and not pause_panel.visible
@@ -578,10 +578,10 @@ func _populate_journal() -> void:
 		if GameManager.collected_evidence.has(eid):
 			var d := StoryData.get_evidence_discovery(eid, ch_id)
 			lines.append("✓ %s (%s)\n   %s\n   \"%s\"" % [str(d["title"]), str(info["room"]), str(d["history"]), str(d["personal"])])
-		elif GameManager.bedroom_door_opened:
+		elif GameManager.main_door_opened:
 			lines.append("○ %s — %s (%s)" % [str(info["name"]), str(info["room"]), str(info["spot"])])
 		else:
-			lines.append("○ ??? — Open the Locked Bedroom door to reveal locations")
+			lines.append("○ ??? — Open the Main Front Door to reveal locations")
 	lines.append("")
 	lines.append("--- YOUR CHARACTER ---")
 	lines.append("• %s — %s" % [c.display_name, c.role_title])

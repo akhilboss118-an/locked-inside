@@ -88,6 +88,7 @@ func save_game(player_node: Node3D = null) -> bool:
 		"tutorial_done": GameManager.tutorial_done.duplicate(true),
 		"objectives": {
 			"bedroom_door_opened": GameManager.bedroom_door_opened,
+			"main_door_opened": GameManager.main_door_opened,
 			"front_boards_removed": GameManager.front_boards_removed,
 			"power_restored": GameManager.power_restored,
 			"front_key_unlocked": GameManager.front_key_unlocked,
