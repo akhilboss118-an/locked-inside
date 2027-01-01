@@ -3,11 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1ibqhc4iuja8"
-path.s3tc="res://.godot/imported/captor_captor_0.png-4e12714af5d8d5c83e9821754276734d.s3tc.ctex"
-path.etc2="res://.godot/imported/captor_captor_0.png-4e12714af5d8d5c83e9821754276734d.etc2.ctex"
+path="res://.godot/imported/captor_captor_0.png-4e12714af5d8d5c83e9821754276734d.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "76ba55f09621eb1f4f7e2faea9a698ca"
@@ -16,13 +14,13 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/captor/captor_captor_0.png"
-dest_files=["res://.godot/imported/captor_captor_0.png-4e12714af5d8d5c83e9821754276734d.s3tc.ctex", "res://.godot/imported/captor_captor_0.png-4e12714af5d8d5c83e9821754276734d.etc2.ctex"]
+dest_files=["res://.godot/imported/captor_captor_0.png-4e12714af5d8d5c83e9821754276734d.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.82
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

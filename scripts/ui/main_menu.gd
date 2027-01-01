@@ -371,9 +371,15 @@ func _sync_settings_ui() -> void:
 			b.modulate = cols[i] if active else Color(0.76, 0.78, 0.84, 0.85)
 	volume_slider.value = SettingsManager.master_volume
 	sens_slider.value = SettingsManager.look_sensitivity
+	if stage_cam:
+		stage_cam.far = 22.0
 	var svp := get_node_or_null("ViewportWrap/SubViewport") as SubViewport
 	if svp:
-		svp.scaling_3d_scale = 0.65 if SettingsManager.quality == SettingsManager.Quality.LOW else 0.88
+		var is_light := (OS.has_feature("mobile") or OS.get_name() == "Web")
+		if SettingsManager.quality == SettingsManager.Quality.LOW:
+			svp.scaling_3d_scale = 0.52 if is_light else 0.62
+		else:
+			svp.scaling_3d_scale = 0.76 if is_light else 0.84
 
 func _on_play_pressed() -> void:
 	AudioManager.play_sfx("click", -5.0)

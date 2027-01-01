@@ -20,6 +20,7 @@ var flashlight: SpotLight3D
 var ray: RayCast3D
 var body_col: CollisionShape3D
 var fp_hands: FPHands
+var _dust_motes: CPUParticles3D
 
 var touch_move_vec: Vector2 = Vector2.ZERO
 var touch_sprint_held: bool = false
@@ -74,7 +75,7 @@ func _build_rig() -> void:
 	camera.name = "Camera3D"
 	camera.fov = 70.0
 	camera.near = 0.1
-	camera.far = 55.0
+	camera.far = 34.0
 	head.add_child(camera)
 
 	flashlight = SpotLight3D.new()
@@ -126,11 +127,16 @@ func _build_rig() -> void:
 	pm.material = dmat
 	dust.mesh = pm
 	camera.add_child(dust)
+	_dust_motes = dust
 
 func apply_quality(preset: int) -> void:
 	if flashlight:
-		# Keep shadows OFF on Low for guaranteed low-end mobile performance.
-		flashlight.shadow_enabled = (preset == SettingsManager.Quality.MEDIUM and OS.get_name() != "Android")
+		# Keep shadows OFF on Low & Web/Android for guaranteed low-end PC & mobile performance.
+		flashlight.shadow_enabled = (preset == SettingsManager.Quality.MEDIUM and OS.get_name() != "Android" and OS.get_name() != "Web")
+	if _dust_motes:
+		var enable_dust := (preset == SettingsManager.Quality.MEDIUM)
+		_dust_motes.visible = enable_dust
+		_dust_motes.emitting = enable_dust
 
 func set_controls_locked(locked: bool) -> void:
 	_controls_locked = locked

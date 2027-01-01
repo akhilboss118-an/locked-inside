@@ -61,9 +61,16 @@ func set_look_sensitivity(value: float) -> void:
 	save_settings()
 
 func apply_settings() -> void:
+	var is_light := (OS.has_feature("mobile") or OS.get_name() == "Web")
 	var vp := get_viewport()
 	if vp:
-		vp.scaling_3d_scale = 0.68 if quality == Quality.LOW else 0.88
+		if quality == Quality.LOW:
+			vp.scaling_3d_scale = 0.56 if is_light else 0.66
+		else:
+			vp.scaling_3d_scale = 0.78 if is_light else 0.88
+	# Avoid burning 120/144 Hz CPU on Web browsers & integrated GPUs
+	if OS.get_name() == "Web":
+		Engine.max_fps = 60
 	var bus := AudioServer.get_bus_index("Master")
 	if bus >= 0:
 		AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(master_volume, 0.0001)))

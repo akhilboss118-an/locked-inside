@@ -3,11 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1e2wyxe52aoh"
-path.s3tc="res://.godot/imported/character_1_character_1_0.png-b5c3f5bd415a907ce8af905ed9755ae3.s3tc.ctex"
-path.etc2="res://.godot/imported/character_1_character_1_0.png-b5c3f5bd415a907ce8af905ed9755ae3.etc2.ctex"
+path="res://.godot/imported/character_1_character_1_0.png-b5c3f5bd415a907ce8af905ed9755ae3.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "4cf113ed456fec0155694c17b6e2cd74"
@@ -16,13 +14,13 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/characters/character_1_character_1_0.png"
-dest_files=["res://.godot/imported/character_1_character_1_0.png-b5c3f5bd415a907ce8af905ed9755ae3.s3tc.ctex", "res://.godot/imported/character_1_character_1_0.png-b5c3f5bd415a907ce8af905ed9755ae3.etc2.ctex"]
+dest_files=["res://.godot/imported/character_1_character_1_0.png-b5c3f5bd415a907ce8af905ed9755ae3.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.82
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

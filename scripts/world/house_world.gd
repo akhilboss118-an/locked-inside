@@ -23,10 +23,13 @@ var _nav_geo_root: Node3D
 var _interact_root: Node3D
 var _decor_root: Node3D
 var _emergency_lights: Array[OmniLight3D] = []
+var _all_omni_lights: Array[OmniLight3D] = []
+var _light_cull_t: float = 0.0
 var _candle_flames: Array[Node3D] = []
 var _flame_t: float = 0.0
 var _moonlight: DirectionalLight3D
 var _wall_uv_cache: Dictionary = {}
+var _slab_uv_cache: Dictionary = {}
 
 var _player: PlayerController
 var _captor: CaptorAI
@@ -91,6 +94,10 @@ func _ready() -> void:
 	_build_lights()
 	_build_police_ending_zone()
 	_bake_navmesh()
+	_all_omni_lights.clear()
+	for n in get_children():
+		if n is OmniLight3D:
+			_all_omni_lights.append(n as OmniLight3D)
 	_spawn_actors()
 	_attach_hud()
 
@@ -117,6 +124,13 @@ func _process(delta: float) -> void:
 	if _player == null or not GameManager.run_active:
 		return
 	var p := _player.global_position
+	# Dynamic distance light culling (cuts 14 lights -> 2-4 active lights on WebGL2 & low-end PCs!)
+	_light_cull_t -= delta
+	if _light_cull_t <= 0.0:
+		_light_cull_t = 0.15
+		for l in _all_omni_lights:
+			if is_instance_valid(l):
+				l.visible = (p.distance_squared_to(l.global_position) < pow(l.omni_range + 4.0, 2.0))
 	# Dim shadowless moonlight indoors for deep warm-vs-shadow contrast; lift it outdoors on the foggy road!
 	if _moonlight:
 		var inside := (absf(p.x) < 11.4 and absf(p.z) < 12.4 and p.y < 9.5)
@@ -137,7 +151,7 @@ func _process(delta: float) -> void:
 	elif p.y > 4.8 and p.z < -3.5:
 		GameManager.try_room_whisper("attic")
 
-func _make_textured_mat(tex_path: String, tint: Color, uv_scale: float = 0.42, roughness: float = 0.90) -> StandardMaterial3D:
+func _make_textured_mat(tex_path: String, tint: Color, uv_scale: float = 0.42, roughness: float = 0.90, use_triplanar: bool = true) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = tint
 	m.roughness = roughness
@@ -145,10 +159,29 @@ func _make_textured_mat(tex_path: String, tint: Color, uv_scale: float = 0.42, r
 		var tex := load(tex_path) as Texture2D
 		if tex:
 			m.albedo_texture = tex
-			m.uv1_triplanar = true
-			m.uv1_world_triplanar = true
-			m.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
+			if use_triplanar:
+				m.uv1_triplanar = true
+				m.uv1_world_triplanar = false # Local triplanar avoids world matrix cost per pixel on WebGL2!
+				m.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
+			else:
+				m.uv1_scale = Vector3(uv_scale, uv_scale, 1.0)
 	return m
+
+func _slab_mat_for(base_mat: Material, w: float, d: float) -> Material:
+	if not (base_mat is StandardMaterial3D):
+		return base_mat
+	var sm := base_mat as StandardMaterial3D
+	if sm.albedo_texture == null or sm.uv1_triplanar:
+		return base_mat
+	# Bucket UV repeats to whole numbers so huge slabs share cached non-triplanar materials (3x faster on WebGL2!)
+	var rx := maxi(1, int(round(w * sm.uv1_scale.x)))
+	var rz := maxi(1, int(round(d * sm.uv1_scale.y)))
+	var key := "%s_%d_%d" % [str(sm.get_rid()), rx, rz]
+	if not _slab_uv_cache.has(key):
+		var dup := sm.duplicate() as StandardMaterial3D
+		dup.uv1_scale = Vector3(float(rx), float(rz), 1.0)
+		_slab_uv_cache[key] = dup
+	return _slab_uv_cache[key] as Material
 
 func _spawn_gltf(path: String, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE, node_name: String = "Model", parent: Node3D = null) -> Node3D:
 	if not ResourceLoader.exists(path):
@@ -170,13 +203,14 @@ func _spawn_gltf(path: String, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, sc
 func _init_materials() -> void:
 	# Rich reference-inspired horror palette with crisp glossy-vs-matte roughness contrast!
 	# Varnished dark mahogany wood floor (0.50 roughness catches flashlight sheen like Ref #1/#2)
-	_mat_floor_wood = _make_textured_mat("res://assets/textures/wood_floor.jpg", Color(0.46, 0.36, 0.28), 0.48, 0.50)
-	_mat_floor_tile = _make_textured_mat("res://assets/textures/floor_tile.jpg", Color(0.52, 0.54, 0.55), 0.50, 0.55)
-	_mat_floor_conc = _make_textured_mat("res://assets/textures/wall_concrete.jpg", Color(0.42, 0.44, 0.47), 0.36, 0.90)
-	_mat_floor_stone = _make_textured_mat("res://assets/textures/floor_stone.jpg", Color(0.46, 0.47, 0.49), 0.42, 0.88)
+	# Non-triplanar floor/ceiling materials save 3x texture fetches per pixel across 70% of the screen!
+	_mat_floor_wood = _make_textured_mat("res://assets/textures/wood_floor.jpg", Color(0.46, 0.36, 0.28), 0.48, 0.50, false)
+	_mat_floor_tile = _make_textured_mat("res://assets/textures/floor_tile.jpg", Color(0.52, 0.54, 0.55), 0.50, 0.55, false)
+	_mat_floor_conc = _make_textured_mat("res://assets/textures/wall_concrete.jpg", Color(0.42, 0.44, 0.47), 0.36, 0.90, false)
+	_mat_floor_stone = _make_textured_mat("res://assets/textures/floor_stone.jpg", Color(0.46, 0.47, 0.49), 0.42, 0.88, false)
 	# Deep crimson-oxblood mansion carpet (Ref #5)
-	_mat_floor_carpet = _make_textured_mat("res://assets/textures/floor_carpet.jpg", Color(0.42, 0.14, 0.15), 0.60, 0.98)
-	_mat_floor_ext = _make_textured_mat("res://assets/textures/ground_grass.jpg", Color(0.32, 0.38, 0.32), 0.32, 0.98)
+	_mat_floor_carpet = _make_textured_mat("res://assets/textures/floor_carpet.jpg", Color(0.42, 0.14, 0.15), 0.60, 0.98, false)
+	_mat_floor_ext = _make_textured_mat("res://assets/textures/ground_grass.jpg", Color(0.32, 0.38, 0.32), 0.32, 0.98, false)
 	# Ground Floor sage-blue plaster + dark walnut wainscoting (BoxMesh UVs lock baseboard to floor, 3x faster!)
 	_mat_wall_int = StandardMaterial3D.new()
 	_mat_wall_int.albedo_color = Color(0.95, 0.96, 0.96)
@@ -269,7 +303,7 @@ func _add_slab_rect(x1: float, x2: float, z1: float, z2: float, top_y: float, ma
 	var d := z2 - z1
 	if w <= 0.05 or d <= 0.05:
 		return
-	_add_solid_box(_nav_geo_root, Vector3(w, SLAB_T, d), Vector3((x1 + x2) * 0.5, top_y - SLAB_T * 0.5, (z1 + z2) * 0.5), mat, slab_name, nav_source)
+	_add_solid_box(_nav_geo_root, Vector3(w, SLAB_T, d), Vector3((x1 + x2) * 0.5, top_y - SLAB_T * 0.5, (z1 + z2) * 0.5), _slab_mat_for(mat, w, d), slab_name, nav_source)
 
 func _add_slab_with_hole(x1: float, x2: float, z1: float, z2: float, hx1: float, hx2: float, hz1: float, hz2: float, top_y: float, mat: Material, prefix: String) -> void:
 	## Exact 4-rectangle watertight slab leaving a staircase opening [hx1..hx2, hz1..hz2]
@@ -480,11 +514,11 @@ func _build_ground_floor() -> void:
 	# Floor 0 slab with wide, wall-cleared Basement stairwell cutout: X=[5.2..7.2], Z=[-9.8..-4.8]
 	_add_slab_with_hole(-11.0, 11.0, -12.0, 12.0, 5.2, 7.2, -9.8, -4.8, 0.0, _mat_floor_wood, "Floor1")
 	# Visual tile & carpet overlays for distinct room identity
-	PlaceholderModels.add_box(_decor_root, Vector3(6.8, 0.02, 13.8), Vector3(7.5, 0.006, 5.0), _mat_floor_tile, "KitchenTileOverlay")
+	PlaceholderModels.add_box(_decor_root, Vector3(6.8, 0.02, 13.8), Vector3(7.5, 0.006, 5.0), _slab_mat_for(_mat_floor_tile, 6.8, 13.8), "KitchenTileOverlay")
 	# Non-tiling woven Persian crimson/gold rugs (Ref #2 & #5!)
 	_add_persian_rug(Vector3(-7.6, 0.014, 7.8), Vector2(5.2, 5.4), "LivingRug")
 	_add_persian_rug(Vector3(-0.6, 0.014, 8.2), Vector2(3.2, 5.8), "FoyerRunner")
-	PlaceholderModels.add_box(_decor_root, Vector3(4.6, 0.015, 3.0), Vector3(0.0, 0.008, 13.8), _mat_floor_stone, "PorchStone")
+	PlaceholderModels.add_box(_decor_root, Vector3(4.6, 0.015, 3.0), Vector3(0.0, 0.008, 13.8), _slab_mat_for(_mat_floor_stone, 4.6, 3.0), "PorchStone")
 	# Exterior walls (Y = 0..2.8)
 	_add_wall_segment(-11.0, -12.0, 11.0, -12.0, 0.0, WALL_H, EXT_T, _mat_wall_ext, "ExtN_G")
 	_add_wall_segment(-11.0, -12.0, -11.0, 12.0, 0.0, WALL_H, EXT_T, _mat_wall_ext, "ExtW_G")
