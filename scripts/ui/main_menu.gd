@@ -24,6 +24,7 @@ var _selected_id: String = "ananya"
 var _char_buttons: Dictionary = {}
 var _stage_models: Dictionary = {}
 var _pedestal_rings: Dictionary = {}
+var _pedestal_bases: Dictionary = {}
 var _select_light: OmniLight3D
 
 func _ready() -> void:
@@ -44,7 +45,22 @@ func _ready() -> void:
 	_refresh_continue_ui()
 	_populate_credits()
 	_sync_settings_ui()
+	_add_menu_vignette()
 	_show_panel(main_panel)
+
+func _add_menu_vignette() -> void:
+	var sh_path := "res://assets/ui/shaders/horror_vignette.gdshader"
+	if ResourceLoader.exists(sh_path):
+		var vig := ColorRect.new()
+		vig.name = "MenuVignette"
+		vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vig.set_anchors_preset(Control.PRESET_FULL_RECT)
+		var vm := ShaderMaterial.new()
+		vm.shader = load(sh_path)
+		vm.set_shader_parameter("vignette_strength", 0.62)
+		vig.material = vm
+		add_child(vig)
+		move_child(vig, 1) # Right over ViewportWrap, behind menu panels!
 
 func _process(delta: float) -> void:
 	var tt := Time.get_ticks_msec() * 0.0020
@@ -81,6 +97,43 @@ func _decorate_menu_stage() -> void:
 				PlaceholderModels.prepare_imported_model(inst)
 				world_node.add_child(inst)
 
+	# Upgrade stage floor with wet dark cobblestone texture!
+	var sf := get_node_or_null("ViewportWrap/SubViewport/World/StagePivot/StageFloor") as MeshInstance3D
+	if sf and ResourceLoader.exists("res://assets/textures/floor_stone.jpg"):
+		var fm := StandardMaterial3D.new()
+		fm.albedo_texture = load("res://assets/textures/floor_stone.jpg")
+		fm.albedo_color = Color(0.42, 0.44, 0.48)
+		fm.roughness = 0.60
+		fm.uv1_triplanar = true
+		fm.uv1_scale = Vector3(0.45, 0.45, 0.45)
+		sf.material_override = fm
+
+	# Subtle creepy Host silhouette lurking behind the wooden fence in the fog!
+	if ResourceLoader.exists("res://assets/models/captor/captor.glb"):
+		var stalker := (load("res://assets/models/captor/captor.glb") as PackedScene).instantiate() as Node3D
+		stalker.name = "MenuStalker"
+		stalker.position = Vector3(2.8, 0.0, -5.2)
+		stalker.rotation_degrees.y = -22.0
+		stalker.scale = Vector3.ONE * 1.92
+		PlaceholderModels.prepare_imported_model(stalker)
+		world_node.add_child(stalker)
+		var s_ap := stalker.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if s_ap:
+			var pick := ""
+			for nm in s_ap.get_animation_list():
+				if nm == "RESET":
+					continue
+				if "idle" in nm.to_lower():
+					pick = nm
+					break
+				if pick == "":
+					pick = nm
+			if pick != "":
+				var anim := s_ap.get_animation(pick)
+				if anim:
+					anim.loop_mode = Animation.LOOP_LINEAR
+				s_ap.play(pick)
+
 func _build_stage_models() -> void:
 	if not stage_pivot:
 		return
@@ -88,17 +141,33 @@ func _build_stage_models() -> void:
 		m.queue_free()
 	for r in _pedestal_rings.values():
 		r.queue_free()
+	for pb in _pedestal_bases.values():
+		pb.queue_free()
 	_stage_models.clear()
 	_pedestal_rings.clear()
+	_pedestal_bases.clear()
 
 	var offsets := [-2.05, 0.0, 2.05]
 	var mat_ped := PlaceholderModels.make_mat(Color(0.11, 0.12, 0.16), 0.85)
 	for i in range(_all_chars.size()):
 		var c := _all_chars[i]
-		# Dark pedestal disk + glowing ring sitting just below Y=0 so shoes are 100% visible!
-		var ped := PlaceholderModels.add_cyl(stage_pivot, 0.68, 0.14, Vector3(offsets[i], -0.11, 0.0), mat_ped, "Ped_%s" % c.id, 18)
-		var ring := PlaceholderModels.add_cyl(stage_pivot, 0.72, 0.03, Vector3(offsets[i], -0.025, 0.0), PlaceholderModels.make_mat(Color(0.25, 0.28, 0.36), 0.4), "Ring_%s" % c.id, 18)
+		# Dark stone pedestal + sleek hollow glowing halo ring (never covers shoes!)
+		var ped := PlaceholderModels.add_cyl(stage_pivot, 0.62, 0.14, Vector3(offsets[i], -0.11, 0.0), mat_ped, "Ped_%s" % c.id, 24)
+		var ring := MeshInstance3D.new()
+		ring.name = "Ring_%s" % c.id
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.56
+		tm.outer_radius = 0.66
+		tm.rings = 28
+		tm.ring_segments = 8
+		ring.mesh = tm
+		ring.scale = Vector3(1.0, 0.42, 1.0)
+		ring.position = Vector3(offsets[i], -0.025, 0.0)
+		ring.material_override = PlaceholderModels.make_mat(Color(0.25, 0.28, 0.36), 0.4)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		stage_pivot.add_child(ring)
 		_pedestal_rings[c.id] = ring
+		_pedestal_bases[c.id] = ped
 		ped.visible = true
 
 		var slot := Node3D.new()
@@ -227,9 +296,14 @@ func _refresh_selection_ui() -> void:
 
 		if _pedestal_rings.has(c.id):
 			var ring: MeshInstance3D = _pedestal_rings[c.id]
-			var ring_col := Color(0.95, 0.74, 0.24) if picked else Color(0.22, 0.26, 0.34)
-			ring.material_override = PlaceholderModels.make_mat(ring_col, 0.3, ring_col, (2.2 if picked else 0.0), picked)
-			ring.position.z = 0.72 if picked else -0.35
+			var ring_col := Color(0.95, 0.72, 0.22) if picked else Color(0.22, 0.25, 0.33)
+			ring.material_override = PlaceholderModels.make_mat(ring_col, 0.35, ring_col, (1.8 if picked else 0.0), picked)
+			var rtw := create_tween()
+			rtw.tween_property(ring, "position:z", (0.72 if picked else -0.35), 0.28).set_trans(Tween.TRANS_SINE)
+		if _pedestal_bases.has(c.id):
+			var ped_b: Node3D = _pedestal_bases[c.id]
+			var ptw := create_tween()
+			ptw.tween_property(ped_b, "position:z", (0.72 if picked else -0.35), 0.28).set_trans(Tween.TRANS_SINE)
 
 	selected_label.text = "%s  •  TRAIT: %s" % [active_c.display_name.to_upper(), active_c.trait_name.to_upper()]
 	info_label.text = "%s   |   Past: %s" % [active_c.trait_description, active_c.past_secret]

@@ -163,6 +163,7 @@ func _build_set() -> void:
 		_spawn("res://assets/models/polyfork/dining_chair.glb", Vector3(cx, 0.0, -0.9), Vector3.ZERO)
 		_spawn("res://assets/models/polyfork/dining_chair.glb", Vector3(cx, 0.0, 0.9), Vector3(0, 180, 0))
 	_spawn("res://assets/models/props/candle.gltf", Vector3(40.0, 0.75, 0.0), Vector3.ZERO, Vector3.ONE * 1.1)
+	PlaceholderModels.add_cyl(self, 0.025, 0.095, Vector3(40.0, 1.07, 0.0), PlaceholderModels.make_mat(Color(1.0, 0.78, 0.34), 0.1, Color(1.0, 0.70, 0.25), 3.6, true), "DinFlame", 5)
 	_spawn("res://assets/models/homely_house/letter.gltf", Vector3(39.4, 0.77, 0.25), Vector3(-90, 24, 0), Vector3.ONE * 0.65)
 	_spawn("res://assets/models/kitchen/mug_red.gltf", Vector3(40.5, 0.75, -0.2), Vector3.ZERO, Vector3.ONE * 0.6)
 	_spawn("res://assets/models/polyfork/sideboard.glb", Vector3(40.0, 0.0, -3.9))

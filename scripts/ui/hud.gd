@@ -129,12 +129,13 @@ func _build_horror_overlay() -> void:
 		add_child(vig)
 		move_child(vig, 0) # Behind UI text & touch buttons!
 
-	# Subtle crisp cinematic outline & bottom placement on subtitle messages (Ref #4!)
+	# Subtle crisp cinematic outline positioned cleanly ABOVE mobile joystick & ActionPad (zero overlap!)
 	msg_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	msg_label.offset_left = 150
-	msg_label.offset_right = -150
-	msg_label.offset_top = -126
-	msg_label.offset_bottom = -64
+	msg_label.offset_left = 220
+	msg_label.offset_right = -220
+	msg_label.offset_top = -256
+	msg_label.offset_bottom = -192
+	msg_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	msg_label.add_theme_color_override("font_color", Color(0.97, 0.96, 0.93))
 	msg_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 	msg_label.add_theme_constant_override("outline_size", 4)

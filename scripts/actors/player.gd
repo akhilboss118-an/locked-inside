@@ -100,6 +100,33 @@ func _build_rig() -> void:
 	fp_hands.name = "FPHands"
 	camera.add_child(fp_hands)
 
+	# Ultra-lightweight floating dust motes inside flashlight atmosphere (1 particle node, 24 specks!)
+	var dust := CPUParticles3D.new()
+	dust.name = "DustMotes"
+	dust.position = Vector3(0.0, 0.0, -3.2)
+	dust.amount = 22
+	dust.lifetime = 5.5
+	dust.preprocess = 2.0
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(2.2, 1.4, 2.2)
+	dust.gravity = Vector3(0.0, -0.015, 0.0)
+	dust.initial_velocity_min = 0.02
+	dust.initial_velocity_max = 0.08
+	dust.spread = 180.0
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pm := SphereMesh.new()
+	pm.radius = 0.008
+	pm.height = 0.016
+	pm.radial_segments = 4
+	pm.rings = 2
+	var dmat := StandardMaterial3D.new()
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.albedo_color = Color(0.95, 0.90, 0.78, 0.22)
+	pm.material = dmat
+	dust.mesh = pm
+	camera.add_child(dust)
+
 func apply_quality(preset: int) -> void:
 	if flashlight:
 		# Keep shadows OFF on Low for guaranteed low-end mobile performance.

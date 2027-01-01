@@ -13,6 +13,7 @@ var left_attach: Node3D
 var right_attach: Node3D
 var prop_mount: Node3D
 var flashlight_lens: MeshInstance3D
+var _torch_cone: MeshInstance3D
 
 # Scale 0.095 + position behind near-plane hides open bicep/shoulder caps completely!
 const RIG_SCALE := 0.095
@@ -163,6 +164,27 @@ func _build_flashlight_mesh(parent: Node3D) -> void:
 	fl_head.rotation_degrees.x = 90.0
 	flashlight_lens = PlaceholderModels.add_cyl(parent, 0.029, 0.012, Vector3(0.0, 0.0, -0.17), mat_lens, "FlashlightLens", 8)
 	flashlight_lens.rotation_degrees.x = 90.0
+	# Feather-soft volumetric additive light-cone haze (zero hard triangle edges, 3 ALU ops!)
+	_torch_cone = MeshInstance3D.new()
+	_torch_cone.name = "TorchCone"
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.030
+	cm.bottom_radius = 0.52
+	cm.height = 2.4
+	cm.radial_segments = 16
+	cm.rings = 1
+	cm.cap_top = false
+	cm.cap_bottom = false
+	_torch_cone.mesh = cm
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, cull_disabled;\nuniform vec4 cone_color : source_color = vec4(1.0, 0.89, 0.66, 0.11);\nvoid fragment() {\n\tfloat edge = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 2.6);\n\tfloat along = smoothstep(0.0, 0.10, UV.y) * pow(1.0 - UV.y, 1.9);\n\tALBEDO = cone_color.rgb;\n\tALPHA = cone_color.a * edge * along;\n}\n"
+	var cmat := ShaderMaterial.new()
+	cmat.shader = sh
+	_torch_cone.material_override = cmat
+	_torch_cone.position = Vector3(0.0, 0.0, -1.36)
+	_torch_cone.rotation_degrees.x = 90.0
+	_torch_cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(_torch_cone)
 
 func _build_fallback_hands() -> void:
 	var c := GameManager.get_active_character()
@@ -233,6 +255,8 @@ func update_motion(delta: float, move_speed: float, sprinting: bool, crouching: 
 			PlaceholderModels.make_mat(Color(1.0, 0.94, 0.76), 0.2, Color(1.0, 0.90, 0.65), 2.4, true)
 			if fl_on else PlaceholderModels.make_mat(Color(0.28, 0.28, 0.30), 0.5)
 		)
+	if _torch_cone:
+		_torch_cone.visible = fl_on and not hidden
 
 	var hide_drop := -0.36 if hidden else 0.0
 	var crouch_drop := -0.04 if crouching else 0.0

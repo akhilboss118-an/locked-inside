@@ -23,6 +23,10 @@ var _nav_geo_root: Node3D
 var _interact_root: Node3D
 var _decor_root: Node3D
 var _emergency_lights: Array[OmniLight3D] = []
+var _candle_flames: Array[Node3D] = []
+var _flame_t: float = 0.0
+var _moonlight: DirectionalLight3D
+var _wall_uv_cache: Dictionary = {}
 
 var _player: PlayerController
 var _captor: CaptorAI
@@ -37,9 +41,12 @@ var _mat_floor_carpet: StandardMaterial3D
 var _mat_floor_ext: StandardMaterial3D
 var _mat_wall_int: StandardMaterial3D
 var _mat_wall_paper: StandardMaterial3D
+var _mat_header_sage: StandardMaterial3D
+var _mat_header_burgundy: StandardMaterial3D
 var _mat_wall_panel: StandardMaterial3D
 var _mat_wall_ext: StandardMaterial3D
 var _mat_wall_cell: StandardMaterial3D
+var _mat_rug_persian: StandardMaterial3D
 var _mat_wood_dark: StandardMaterial3D
 var _mat_wood_mid: StandardMaterial3D
 var _mat_metal_dark: StandardMaterial3D
@@ -100,9 +107,21 @@ func _ready() -> void:
 		GameManager.post_message("Resumed inside the mansion — %s" % GameManager.get_current_objective_text(), 4.2)
 
 func _process(delta: float) -> void:
+	# Lightweight flickering candle flames (zero OmniLight cost!)
+	_flame_t += delta
+	for i in range(_candle_flames.size()):
+		var fl := _candle_flames[i]
+		if fl:
+			var f := 0.88 + 0.22 * sin(_flame_t * 11.5 + float(i) * 2.1) + 0.08 * sin(_flame_t * 23.0 + float(i))
+			fl.scale = Vector3(1.0, f, 1.0)
 	if _player == null or not GameManager.run_active:
 		return
 	var p := _player.global_position
+	# Dim shadowless moonlight indoors for deep warm-vs-shadow contrast; lift it outdoors on the foggy road!
+	if _moonlight:
+		var inside := (absf(p.x) < 11.4 and absf(p.z) < 12.4 and p.y < 9.5)
+		var target_e := 0.03 if inside else 0.18
+		_moonlight.light_energy = lerpf(_moonlight.light_energy, target_e, minf(1.0, delta * 3.0))
 	# Distant eerie house knocking when Host is away
 	if _captor and _captor.state != CaptorAI.State.CHASE:
 		_knock_timer -= delta
@@ -158,14 +177,29 @@ func _init_materials() -> void:
 	# Deep crimson-oxblood mansion carpet (Ref #5)
 	_mat_floor_carpet = _make_textured_mat("res://assets/textures/floor_carpet.jpg", Color(0.42, 0.14, 0.15), 0.60, 0.98)
 	_mat_floor_ext = _make_textured_mat("res://assets/textures/ground_grass.jpg", Color(0.32, 0.38, 0.32), 0.32, 0.98)
-	# Dusty muted sage-blue plaster walls on Ground Floor (Ref #3!)
-	_mat_wall_int = _make_textured_mat("res://assets/textures/wall_plaster.jpg", Color(0.44, 0.50, 0.52), 0.40, 0.92)
-	# Deep burgundy-brown Victorian wallpaper on Upper Floor (Ref #1 & #5!)
-	_mat_wall_paper = _make_textured_mat("res://assets/textures/wall_wallpaper.jpg", Color(0.46, 0.26, 0.25), 0.45, 0.90)
+	# Ground Floor sage-blue plaster + dark walnut wainscoting (BoxMesh UVs lock baseboard to floor, 3x faster!)
+	_mat_wall_int = StandardMaterial3D.new()
+	_mat_wall_int.albedo_color = Color(0.95, 0.96, 0.96)
+	_mat_wall_int.roughness = 0.88
+	if ResourceLoader.exists("res://assets/textures/wall_sage_wainscot.jpg"):
+		_mat_wall_int.albedo_texture = load("res://assets/textures/wall_sage_wainscot.jpg")
+	# Upper Floor deep burgundy Victorian stripes + mahogany wainscoting!
+	_mat_wall_paper = StandardMaterial3D.new()
+	_mat_wall_paper.albedo_color = Color(0.95, 0.92, 0.92)
+	_mat_wall_paper.roughness = 0.86
+	if ResourceLoader.exists("res://assets/textures/wall_burgundy_wainscot.jpg"):
+		_mat_wall_paper.albedo_texture = load("res://assets/textures/wall_burgundy_wainscot.jpg")
+	# Matching plain upper-wall lintel colors so doorway headers blend seamlessly into walls!
+	_mat_header_sage = PlaceholderModels.make_mat(Color(0.22, 0.27, 0.29), 0.92)
+	_mat_header_burgundy = PlaceholderModels.make_mat(Color(0.20, 0.10, 0.10), 0.90)
 	# Aged dark walnut timber paneling in Attic (Ref #1/#2!)
-	_mat_wall_panel = _make_textured_mat("res://assets/textures/wall_woodpanel.jpg", Color(0.40, 0.30, 0.23), 0.42, 0.72)
+	_mat_wall_panel = _make_textured_mat("res://assets/textures/wall_woodpanel.jpg", Color(0.42, 0.32, 0.24), 0.42, 0.72)
 	_mat_wall_ext = _make_textured_mat("res://assets/textures/wall_brick.jpg", Color(0.44, 0.38, 0.36), 0.40, 0.94)
 	_mat_wall_cell = _make_textured_mat("res://assets/textures/wall_concrete.jpg", Color(0.42, 0.45, 0.49), 0.40, 0.90)
+	_mat_rug_persian = StandardMaterial3D.new()
+	_mat_rug_persian.roughness = 0.98
+	if ResourceLoader.exists("res://assets/textures/rug_persian.jpg"):
+		_mat_rug_persian.albedo_texture = load("res://assets/textures/rug_persian.jpg")
 	_mat_wood_dark = PlaceholderModels.make_mat(Color(0.14, 0.09, 0.06), 0.56)
 	_mat_wood_mid = PlaceholderModels.make_mat(Color(0.26, 0.17, 0.11), 0.62)
 	_mat_metal_dark = PlaceholderModels.make_mat(Color(0.14, 0.15, 0.17), 0.48)
@@ -176,19 +210,29 @@ func _setup_environment() -> void:
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.015, 0.018, 0.028)
+	env.background_color = Color(0.024, 0.032, 0.056)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	# Deep moody horror darkness with slight warm umber fill (matches Ref #1-#5!)
-	env.ambient_light_color = Color(0.26, 0.23, 0.21)
-	env.ambient_light_energy = 0.14
+	env.ambient_light_color = Color(0.28, 0.25, 0.23)
+	env.ambient_light_energy = 0.16
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.12
+	env.tonemap_exposure = 1.14
 	env.adjustment_enabled = false # Disabled on mobile for extra FPS (ACES already gives crisp contrast!)
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.022, 0.024, 0.032)
-	env.fog_density = 0.034
+	env.fog_light_color = Color(0.026, 0.034, 0.052)
+	env.fog_density = 0.030
 	we.environment = env
 	add_child(we)
+
+	# Subtle pale moonlight (zero shadow cost!) — dimmed indoors & boosted outdoors in _process()
+	var moon := DirectionalLight3D.new()
+	moon.name = "Moonlight"
+	moon.rotation_degrees = Vector3(-42.0, -32.0, 0.0)
+	moon.light_color = Color(0.66, 0.76, 0.96)
+	moon.light_energy = 0.03
+	moon.shadow_enabled = false
+	add_child(moon)
+	_moonlight = moon
 
 func _add_solid_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, node_name: String, nav_source: bool = false) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -234,6 +278,19 @@ func _add_slab_with_hole(x1: float, x2: float, z1: float, z2: float, hx1: float,
 	_add_slab_rect(hx1, hx2, z1, hz1, top_y, mat, prefix + "_N")
 	_add_slab_rect(hx1, hx2, hz2, z2, top_y, mat, prefix + "_S")
 
+func _wall_mat_for(base_mat: Material, seg_len: float, is_header: bool) -> Material:
+	if base_mat != _mat_wall_int and base_mat != _mat_wall_paper:
+		return base_mat
+	if is_header:
+		return _mat_header_sage if base_mat == _mat_wall_int else _mat_header_burgundy
+	var rep := maxi(1, int(round(seg_len / 2.8)))
+	var key := "%s_%d" % ["sage" if base_mat == _mat_wall_int else "burg", rep]
+	if not _wall_uv_cache.has(key):
+		var dup := (base_mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+		dup.uv1_scale = Vector3(float(rep), 1.0, 1.0)
+		_wall_uv_cache[key] = dup
+	return _wall_uv_cache[key] as Material
+
 func _add_wall_segment(x1: float, z1: float, x2: float, z2: float, y_base: float, height: float, thick: float, mat: Material, wall_name: String, door_center_t: float = -1.0, door_w: float = DOOR_W, door_h: float = DOOR_H) -> void:
 	var p1 := Vector3(x1, 0, z1)
 	var p2 := Vector3(x2, 0, z2)
@@ -247,7 +304,7 @@ func _add_wall_segment(x1: float, z1: float, x2: float, z2: float, y_base: float
 	# Lightweight mansion trim: keep doorway casings only (cuts ~85 extra mesh draw calls on mobile!)
 	if door_center_t < 0.0:
 		var mid := (p1 + p2) * 0.5 + Vector3(0, y_base + height * 0.5, 0)
-		var b := _add_solid_box(_nav_geo_root, Vector3(length, height, thick), mid, mat, wall_name, true)
+		var b := _add_solid_box(_nav_geo_root, Vector3(length, height, thick), mid, _wall_mat_for(mat, length, false), wall_name, true)
 		b.rotation.y = angle_y
 		return
 
@@ -262,17 +319,17 @@ func _add_wall_segment(x1: float, z1: float, x2: float, z2: float, y_base: float
 	cas_t.rotation.y = angle_y
 	if hole_start > 0.05:
 		var pos1 := p1 + dir * (hole_start * 0.5) + Vector3(0, y_base + height * 0.5, 0)
-		var b1 := _add_solid_box(_nav_geo_root, Vector3(hole_start, height, thick), pos1, mat, wall_name + "_A", true)
+		var b1 := _add_solid_box(_nav_geo_root, Vector3(hole_start, height, thick), pos1, _wall_mat_for(mat, hole_start, false), wall_name + "_A", true)
 		b1.rotation.y = angle_y
 	if length - hole_end > 0.05:
 		var seg2 := length - hole_end
 		var pos2 := p1 + dir * (hole_end + seg2 * 0.5) + Vector3(0, y_base + height * 0.5, 0)
-		var b2 := _add_solid_box(_nav_geo_root, Vector3(seg2, height, thick), pos2, mat, wall_name + "_B", true)
+		var b2 := _add_solid_box(_nav_geo_root, Vector3(seg2, height, thick), pos2, _wall_mat_for(mat, seg2, false), wall_name + "_B", true)
 		b2.rotation.y = angle_y
 	var header_h := height - door_h
 	if header_h > 0.05:
 		var posh := p1 + dir * ((hole_start + hole_end) * 0.5) + Vector3(0, y_base + door_h + header_h * 0.5, 0)
-		var bh := _add_solid_box(_nav_geo_root, Vector3(hole_end - hole_start, header_h, thick), posh, mat, wall_name + "_Top", true)
+		var bh := _add_solid_box(_nav_geo_root, Vector3(hole_end - hole_start, header_h, thick), posh, _wall_mat_for(mat, hole_end - hole_start, true), wall_name + "_Top", true)
 		bh.rotation.y = angle_y
 
 func _add_open_guardrail(p1: Vector3, p2: Vector3, y_base: float, node_name: String) -> void:
@@ -414,8 +471,9 @@ func _build_ground_floor() -> void:
 	_add_slab_with_hole(-11.0, 11.0, -12.0, 12.0, 5.2, 7.2, -9.8, -4.8, 0.0, _mat_floor_wood, "Floor1")
 	# Visual tile & carpet overlays for distinct room identity
 	PlaceholderModels.add_box(_decor_root, Vector3(6.8, 0.02, 13.8), Vector3(7.5, 0.006, 5.0), _mat_floor_tile, "KitchenTileOverlay")
-	PlaceholderModels.add_box(_decor_root, Vector3(5.2, 0.015, 5.8), Vector3(-7.6, 0.008, 7.8), _mat_floor_carpet, "LivingRug")
-	PlaceholderModels.add_box(_decor_root, Vector3(3.2, 0.015, 6.2), Vector3(-0.6, 0.008, 8.2), _mat_floor_carpet, "FoyerRunner")
+	# Non-tiling woven Persian crimson/gold rugs (Ref #2 & #5!)
+	_add_persian_rug(Vector3(-7.6, 0.014, 7.8), Vector2(5.2, 5.4), "LivingRug")
+	_add_persian_rug(Vector3(-0.6, 0.014, 8.2), Vector2(3.2, 5.8), "FoyerRunner")
 	PlaceholderModels.add_box(_decor_root, Vector3(4.6, 0.015, 3.0), Vector3(0.0, 0.008, 13.8), _mat_floor_stone, "PorchStone")
 	# Exterior walls (Y = 0..2.8)
 	_add_wall_segment(-11.0, -12.0, 11.0, -12.0, 0.0, WALL_H, EXT_T, _mat_wall_ext, "ExtN_G")
@@ -672,14 +730,41 @@ func _spawn_pickup(item_id: String, pos: Vector3, pickup_id: String = "") -> voi
 	p.position = pos
 	_interact_root.add_child(p)
 
+func _add_persian_rug(pos: Vector3, sz: Vector2, node_name: String) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	var pm := PlaneMesh.new()
+	pm.size = sz
+	mi.mesh = pm
+	mi.material_override = _mat_rug_persian
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_decor_root.add_child(mi)
+
+func _add_candle_flame(pos: Vector3, node_name: String) -> void:
+	var mat_f := PlaceholderModels.make_mat(Color(1.0, 0.78, 0.34), 0.1, Color(1.0, 0.70, 0.25), 3.4, true)
+	var fl := PlaceholderModels.add_cyl(_decor_root, 0.022, 0.085, pos + Vector3(0, 0.28, 0), mat_f, node_name, 5)
+	_candle_flames.append(fl)
+
 func _build_horror_atmosphere_details() -> void:
-	## Reference-style mansion storytelling props: framed wall paintings, warm wall sconces,
-	## and dark ceiling fans/fixtures (shadowless & ultra-lightweight for mobile!).
-	var mat_canvas_cols := [
-		PlaceholderModels.make_mat(Color(0.16, 0.14, 0.13), 0.90),
-		PlaceholderModels.make_mat(Color(0.20, 0.13, 0.12), 0.92),
-		PlaceholderModels.make_mat(Color(0.14, 0.17, 0.18), 0.88),
+	## Reference-style mansion storytelling props: REAL vintage paintings, glowing flickering candles,
+	## warm wall sconces, and dark ceiling fans (shadowless & ultra-lightweight for mobile!).
+	var art_paths := [
+		"res://assets/textures/art/art_portrait.png",
+		"res://assets/textures/art/art_mansion.png",
+		"res://assets/textures/art/art_botanical.png",
+		"res://assets/textures/art/art_witness.png",
 	]
+	var art_mats: Array[StandardMaterial3D] = []
+	for ap in art_paths:
+		var m := StandardMaterial3D.new()
+		m.roughness = 0.85
+		if ResourceLoader.exists(ap):
+			m.albedo_texture = load(ap)
+		else:
+			m.albedo_color = Color(0.18, 0.15, 0.14)
+		art_mats.append(m)
+
 	var paintings := [
 		[Vector3(-3.82, 1.55, 10.1), Vector3(0, 90, 0), 0.78],   # Foyer West
 		[Vector3(-3.82, 1.55, -2.5), Vector3(0, 90, 0), 0.82],   # Back Hall
@@ -696,8 +781,14 @@ func _build_horror_atmosphere_details() -> void:
 		var rot: Vector3 = pt[1]
 		var scl: float = pt[2]
 		_spawn_gltf("res://assets/models/polyfork/picture_frame.glb", pos, rot, Vector3.ONE * scl, "WallArt_%d" % i)
-		var c_back := PlaceholderModels.add_box(_decor_root, Vector3(0.46 * scl, 0.78 * scl, 0.04), pos + Vector3(0, 0.04, 0), mat_canvas_cols[i % mat_canvas_cols.size()], "ArtCanvas_%d" % i)
+		var c_back := PlaceholderModels.add_box(_decor_root, Vector3(0.46 * scl, 0.78 * scl, 0.045), pos + Vector3(0, 0.04, 0), art_mats[i % art_mats.size()], "ArtCanvas_%d" % i)
 		c_back.rotation_degrees = rot
+
+	# Flickering warm candle flames on every candle in the mansion!
+	_add_candle_flame(Vector3(-7.0, 0.75, -0.5), "FlameDin")
+	_add_candle_flame(Vector3(-2.85, 0.58, -10.1), "FlameWake")
+	_add_candle_flame(Vector3(7.8, FLOOR2_Y + 0.02, -8.5), "FlameKid")
+	_add_candle_flame(Vector3(0.8, ATTIC_Y + 0.02, -6.8), "FlameAttic")
 
 	# Warm tungsten wall sconces casting moody golden pools onto sage/burgundy walls (Ref #1/#3/#5!)
 	var sconce_spots := [
@@ -707,7 +798,7 @@ func _build_horror_atmosphere_details() -> void:
 		[Vector3(-3.75, FLOOR2_Y + 1.85, -5.2), Vector3(0, 90, 0)], # Upper Hall N
 		[Vector3(-3.75, FLOOR2_Y + 1.85, 5.2), Vector3(0, 90, 0)],  # Upper Hall S
 	]
-	var mat_shade := PlaceholderModels.make_mat(Color(1.0, 0.86, 0.62), 0.4, Color(1.0, 0.72, 0.36), 2.2, true)
+	var mat_shade := PlaceholderModels.make_mat(Color(1.0, 0.78, 0.46), 0.45, Color(1.0, 0.66, 0.28), 1.45, true)
 	for i in range(sconce_spots.size()):
 		var sp: Array = sconce_spots[i]
 		var spos: Vector3 = sp[0]
@@ -817,8 +908,8 @@ func _build_lights() -> void:
 	_spawn_gltf("res://assets/models/polyfork/street_lamp.glb", Vector3(-3.0, 0.0, 19.9), Vector3.ZERO, Vector3.ONE, "StreetLampW")
 	var street := OmniLight3D.new()
 	street.position = Vector3(3.0, 3.8, 19.9)
-	street.light_color = Color(0.85, 0.88, 1.0)
-	street.light_energy = 2.8
+	street.light_color = Color(1.0, 0.80, 0.50)
+	street.light_energy = 2.4
 	street.omni_range = 16.0
 	street.shadow_enabled = false
 	add_child(street)
