@@ -180,7 +180,7 @@ func interact(player: Node) -> void:
 			if is_open and not GameManager.bedroom_door_opened:
 				GameManager.bedroom_door_opened = true
 				GameManager.mark_tutorial_done("door_opened")
-				GameManager.post_message("You escaped the bedroom! Check the Back Hall & Kitchen — stay quiet [C].", 4.0)
+				GameManager.post_message("Bedroom open! All 4 Evidence spots are now marked (◆) — check Case File [J] anytime.", 5.0)
 				GameManager.state_updated.emit()
 				GameManager.auto_save(player as Node3D)
 		DoorKind.FRONT_EXIT:

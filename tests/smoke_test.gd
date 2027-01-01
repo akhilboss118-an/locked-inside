@@ -200,6 +200,15 @@ func _run_tests() -> void:
 	var joy_node := world.find_child("JoyBase", true, false) as Control
 	var pad_node := world.find_child("ActionPad", true, false) as Control
 	_assert_true(joy_node != null and joy_node.visible and pad_node != null and pad_node.visible, "Mobile JoyBase & ActionPad controls visible on screen")
+	var ev_layer := world.find_child("EvidenceMarkersLayer", true, false) as Control
+	_assert_true(ev_layer != null and world.find_child("EvMarker_ev_newspaper", true, false) != null and world.find_child("EvMarker_ev_ledger", true, false) != null, "All 4 evidence waypoint markers built")
+	gm.set("bedroom_door_opened", false)
+	await process_frame
+	_assert_true(ev_layer != null and not ev_layer.visible, "Evidence markers hidden while locked inside bedroom")
+	gm.set("bedroom_door_opened", true)
+	await process_frame
+	_assert_true(ev_layer != null and ev_layer.visible, "Evidence markers reveal immediately after opening bedroom door")
+	gm.set("bedroom_door_opened", false)
 	_assert_true(captor != null and float(captor.get("patrol_speed")) <= 1.3, "Host patrols at slow ominous pace (%.2f)" % (float(captor.get("patrol_speed")) if captor else 0.0))
 	# Verify Host can automatically open closed interior doors instead of getting stuck
 	var closed_int: Node = null

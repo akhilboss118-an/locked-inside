@@ -24,6 +24,13 @@ signal pause_toggled(is_paused: bool)
 @onready var keypad_display: Label = %KeypadDisplay
 @onready var damage_flash: ColorRect = %DamageFlash
 
+const EVIDENCE_GUIDE := {
+	"ev_newspaper": {"name": "Newspaper", "room": "Living Room • Ground", "spot": "Coffee Table"},
+	"ev_photo": {"name": "Old Photo", "room": "Back Hall • Ground", "spot": "Sideboard"},
+	"ev_recorder": {"name": "Recorder", "room": "Master Bed • Upper", "spot": "Desk"},
+	"ev_ledger": {"name": "Ledger", "room": "Wine Cellar • Basement", "spot": "Crate"},
+}
+
 var _player: PlayerController
 var _active_safe: SafeBox = null
 var _entered_code: String = ""
@@ -35,6 +42,9 @@ var _discovery_host: Label
 var _discovery_timer: float = 0.0
 var _inv_label: Label
 var _tutorial_label: Label
+var _ev_marker_layer: Control
+var _ev_markers: Dictionary = {}
+var _ev_nodes: Dictionary = {}
 var _vignette_mat: ShaderMaterial
 var _last_squad_text: String = ""
 var _captor_ref: Node = null
@@ -65,6 +75,7 @@ func _ready() -> void:
 	_build_discovery_card()
 	_build_minimal_strips()
 	_build_horror_overlay()
+	_build_evidence_markers()
 	_style_mobile_controls()
 	_refresh_hud()
 
@@ -241,6 +252,138 @@ func _show_discovery_card(title: String, history: String, personal: String, host
 	_discovery_panel.visible = true
 	_discovery_timer = 7.5
 
+func _build_evidence_markers() -> void:
+	_ev_marker_layer = Control.new()
+	_ev_marker_layer.name = "EvidenceMarkersLayer"
+	_ev_marker_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ev_marker_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_ev_marker_layer)
+	move_child(_ev_marker_layer, 1) # Above vignette, cleanly behind HUD text/menus/buttons!
+
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.04, 0.06, 0.72)
+	sb.border_width_left = 2
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 1
+	sb.border_color = Color(0.98, 0.80, 0.28, 0.88)
+	sb.corner_radius_top_left = 5
+	sb.corner_radius_top_right = 5
+	sb.corner_radius_bottom_right = 5
+	sb.corner_radius_bottom_left = 5
+	sb.content_margin_left = 7.0
+	sb.content_margin_top = 3.0
+	sb.content_margin_right = 7.0
+	sb.content_margin_bottom = 3.0
+
+	for eid in EVIDENCE_GUIDE.keys():
+		var card := PanelContainer.new()
+		card.name = "EvMarker_" + str(eid)
+		card.visible = false
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_theme_stylebox_override("panel", sb)
+
+		var vb := VBoxContainer.new()
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_theme_constant_override("separation", 0)
+		card.add_child(vb)
+
+		var t_lbl := Label.new()
+		t_lbl.name = "Title"
+		t_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t_lbl.add_theme_font_size_override("font_size", 11)
+		t_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42, 0.96))
+		vb.add_child(t_lbl)
+
+		var s_lbl := Label.new()
+		s_lbl.name = "Sub"
+		s_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		s_lbl.add_theme_font_size_override("font_size", 10)
+		s_lbl.add_theme_color_override("font_color", Color(0.90, 0.92, 0.96, 0.84))
+		vb.add_child(s_lbl)
+
+		_ev_marker_layer.add_child(card)
+		_ev_markers[eid] = card
+
+func _cache_evidence_nodes() -> void:
+	_ev_nodes.clear()
+	for n in get_tree().get_nodes_in_group("interactables"):
+		if n is ItemPickup:
+			var ip := n as ItemPickup
+			if EVIDENCE_GUIDE.has(ip.item_id):
+				_ev_nodes[ip.item_id] = ip
+
+func _update_evidence_markers() -> void:
+	if _ev_marker_layer == null:
+		return
+	var show_markers := (
+		GameManager.bedroom_door_opened
+		and _player != null
+		and _player.camera != null
+		and not pause_panel.visible
+		and not journal_panel.visible
+		and not keypad_panel.visible
+	)
+	if not show_markers:
+		_ev_marker_layer.visible = false
+		return
+	_ev_marker_layer.visible = true
+	if _ev_nodes.is_empty():
+		_cache_evidence_nodes()
+
+	var cam := _player.camera
+	var vp := get_viewport_rect().size
+	var sharper := GameManager.get_active_character().evidence_highlight_bonus > 0.0
+	var ppos := _player.global_position
+
+	for eid in EVIDENCE_GUIDE.keys():
+		var card := _ev_markers.get(eid) as PanelContainer
+		if card == null:
+			continue
+		if GameManager.collected_evidence.has(eid):
+			card.visible = false
+			continue
+		var node := _ev_nodes.get(eid) as Node3D
+		if node == null or not is_instance_valid(node):
+			card.visible = false
+			continue
+
+		var info: Dictionary = EVIDENCE_GUIDE[eid]
+		var target := node.global_position + Vector3(0, 0.50, 0)
+		var dist_m := int(round(ppos.distance_to(target)))
+		var dy := target.y - (ppos.y + 0.8)
+		var floor_arrow := " ↑" if dy > 1.8 else (" ↓" if dy < -1.8 else "")
+		var local_p := cam.to_local(target)
+		var in_front := local_p.z < -0.15
+		var scr := cam.unproject_position(target) if in_front else Vector2(
+			vp.x * 0.96 if local_p.x >= 0.0 else vp.x * 0.04,
+			clampf(vp.y * 0.48 - local_p.y * 42.0, 120.0, vp.y - 210.0)
+		)
+
+		var on_screen := in_front and scr.x >= 18.0 and scr.x <= vp.x - 18.0 and scr.y >= 100.0 and scr.y <= vp.y - 185.0
+		var t_lbl := card.find_child("Title", true, false) as Label
+		var s_lbl := card.find_child("Sub", true, false) as Label
+		if on_screen:
+			t_lbl.text = "◆ %s (%dm%s)" % [str(info["name"]), dist_m, floor_arrow]
+			s_lbl.text = str(info["room"])
+			s_lbl.visible = true
+		else:
+			if scr.x > vp.x * 0.5:
+				t_lbl.text = "◆ %s %dm%s ▶" % [str(info["name"]), dist_m, floor_arrow]
+			else:
+				t_lbl.text = "◀ ◆ %s %dm%s" % [str(info["name"]), dist_m, floor_arrow]
+			s_lbl.visible = false
+
+		card.modulate.a = 0.96 if (on_screen or sharper) else 0.78
+		var sz := card.get_combined_minimum_size()
+		card.size = sz
+		var half := sz * 0.5
+		card.position = Vector2(
+			clampf(scr.x - half.x, 14.0, vp.x - sz.x - 14.0),
+			clampf(scr.y - half.y, 92.0, vp.y - sz.y - 196.0)
+		)
+		card.visible = true
+
 func _process(delta: float) -> void:
 	if _msg_timer > 0.0:
 		_msg_timer -= delta
@@ -250,6 +393,7 @@ func _process(delta: float) -> void:
 		_discovery_timer -= delta
 		if _discovery_timer <= 0.0 and _discovery_panel:
 			_discovery_panel.visible = false
+	_update_evidence_markers()
 	# Throttle HUD mood & vignette updates to ~10 Hz (eliminates per-frame group scans on mobile!)
 	_hud_tick -= delta
 	if _hud_tick > 0.0:
@@ -408,6 +552,7 @@ func _on_journal_btn_pressed() -> void:
 func _toggle_journal() -> void:
 	var open := not journal_panel.visible
 	journal_panel.visible = open
+	msg_label.visible = not open
 	if open:
 		_populate_journal()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -425,13 +570,24 @@ func _populate_journal() -> void:
 		"OBJECTIVE: " + GameManager.get_current_objective_text(),
 		"STUDY SAFE CODE: " + GameManager.get_visible_safe_code_hint(),
 		"",
-		"--- YOUR CHARACTER ---",
-		"• %s — %s" % [c.display_name, c.role_title],
-		"  Trait (%s): %s" % [c.trait_name, c.trait_description],
-		"  Past Secret: %s" % c.past_secret,
-		"  Difficulty: %s" % GameManager.get_difficulty_label(),
-		"  Chances Remaining: %d / %d" % [GameManager.attempts_left, GameManager.get_max_attempts()],
+		"--- EVIDENCE LOCATIONS (%d / %d FOUND) ---" % [GameManager.collected_evidence.size(), GameManager.TOTAL_EVIDENCE_COUNT],
 	]
+	var ch_id := GameManager.get_active_character().id
+	for eid in ["ev_newspaper", "ev_photo", "ev_recorder", "ev_ledger"]:
+		var info: Dictionary = EVIDENCE_GUIDE[eid]
+		if GameManager.collected_evidence.has(eid):
+			var d := StoryData.get_evidence_discovery(eid, ch_id)
+			lines.append("✓ %s (%s)\n   %s\n   \"%s\"" % [str(d["title"]), str(info["room"]), str(d["history"]), str(d["personal"])])
+		elif GameManager.bedroom_door_opened:
+			lines.append("○ %s — %s (%s)" % [str(info["name"]), str(info["room"]), str(info["spot"])])
+		else:
+			lines.append("○ ??? — Open the Locked Bedroom door to reveal locations")
+	lines.append("")
+	lines.append("--- YOUR CHARACTER ---")
+	lines.append("• %s — %s" % [c.display_name, c.role_title])
+	lines.append("  Trait (%s): %s" % [c.trait_name, c.trait_description])
+	lines.append("  Past Secret: %s" % c.past_secret)
+	lines.append("  Difficulty: %s  |  Chances: %d / %d" % [GameManager.get_difficulty_label(), GameManager.attempts_left, GameManager.get_max_attempts()])
 	lines.append("")
 	lines.append("--- INVENTORY ---")
 	if GameManager.inventory.is_empty():
@@ -440,12 +596,6 @@ func _populate_journal() -> void:
 		for k in GameManager.inventory.keys():
 			var item := RosterCatalog.make_item(str(k))
 			lines.append("• %s x%d — %s" % [item.display_name, int(GameManager.inventory[k]), item.short_description])
-	lines.append("")
-	lines.append("--- WHAT REALLY HAPPENED (%d / %d CLUES) ---" % [GameManager.collected_evidence.size(), GameManager.TOTAL_EVIDENCE_COUNT])
-	var ch_id := GameManager.get_active_character().id
-	for eid in GameManager.collected_evidence:
-		var d := StoryData.get_evidence_discovery(eid, ch_id)
-		lines.append("✓ %s\n   %s\n   \"%s\"" % [str(d["title"]), str(d["history"]), str(d["personal"])])
 	journal_text.text = "\n".join(lines)
 
 func _toggle_pause() -> void:
