@@ -7,6 +7,8 @@ export.cfg
 
 # Build artifacts (APK attached via GitHub Release; Web build deployed to Vercel)
 /build/
+/savedata/
+/savedata_backups/
 
 # Secrets / local env
 .env
