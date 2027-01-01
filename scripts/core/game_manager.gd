@@ -13,9 +13,76 @@ signal ending_triggered(ending_id: String)
 const TOTAL_EVIDENCE_COUNT := 4
 const MAX_ATTEMPTS := 3
 
+const DIFFICULTY_PRESETS := {
+	0: { # EASY — Forgiving story/exploration pace
+		"label": "EASY",
+		"max_attempts": 5,
+		"patrol_speed": 0.85,
+		"investigate_speed": 1.15,
+		"chase_speed": 1.95,
+		"sight_range": 8.5,
+		"crouch_dark_sight": 3.2,
+		"crouch_light_sight": 5.5,
+		"catch_distance": 1.35,
+		"esc_speed_mult": 0.015,
+		"esc_sight_bonus": 0.35,
+		"noise_mult": 0.62,
+		"catch_cooldown": 10.5,
+		"search_dur": 2.8,
+		"chase_lose_dur": 2.8,
+		"stamina_drain_mult": 0.55,
+		"stamina_regen": 0.26,
+		"battery_drain_mult": 0.45,
+		"player_speed_mult": 1.08,
+	},
+	1: { # MEDIUM — New balanced default!
+		"label": "MEDIUM",
+		"max_attempts": 4,
+		"patrol_speed": 1.00,
+		"investigate_speed": 1.35,
+		"chase_speed": 2.28,
+		"sight_range": 10.8,
+		"crouch_dark_sight": 4.2,
+		"crouch_light_sight": 7.0,
+		"catch_distance": 1.50,
+		"esc_speed_mult": 0.025,
+		"esc_sight_bonus": 0.55,
+		"noise_mult": 0.80,
+		"catch_cooldown": 8.0,
+		"search_dur": 3.5,
+		"chase_lose_dur": 3.4,
+		"stamina_drain_mult": 0.75,
+		"stamina_regen": 0.21,
+		"battery_drain_mult": 0.70,
+		"player_speed_mult": 1.04,
+	},
+	2: { # HARD — Previous classic tuning!
+		"label": "HARD",
+		"max_attempts": 3,
+		"patrol_speed": 1.15,
+		"investigate_speed": 1.55,
+		"chase_speed": 2.65,
+		"sight_range": 13.0,
+		"crouch_dark_sight": 5.5,
+		"crouch_light_sight": 9.0,
+		"catch_distance": 1.65,
+		"esc_speed_mult": 0.035,
+		"esc_sight_bonus": 0.75,
+		"noise_mult": 1.00,
+		"catch_cooldown": 6.0,
+		"search_dur": 4.2,
+		"chase_lose_dur": 4.2,
+		"stamina_drain_mult": 1.00,
+		"stamina_regen": 0.16,
+		"battery_drain_mult": 1.00,
+		"player_speed_mult": 1.00,
+	},
+}
+
 var selected_character_id: String = "ananya"
 var _active_char_cache: CharacterData = null
-var attempts_left: int = MAX_ATTEMPTS
+var difficulty: int = 1
+var attempts_left: int = 4
 
 var inventory: Dictionary = {}
 var held_item_id: String = "" # ONLY ONE physical tool/bottle held in hand at a time!
@@ -55,9 +122,26 @@ func set_selected_character(char_id: String) -> void:
 	selected_character_id = _active_char_cache.id
 	state_updated.emit()
 
+func set_difficulty(preset: int) -> void:
+	difficulty = clampi(preset, 0, 2)
+	SettingsManager.set_difficulty(difficulty)
+	if not run_active:
+		attempts_left = get_max_attempts()
+	state_updated.emit()
+
+func get_difficulty_cfg() -> Dictionary:
+	return DIFFICULTY_PRESETS.get(clampi(difficulty, 0, 2), DIFFICULTY_PRESETS[1])
+
+func get_difficulty_label() -> String:
+	return str(get_difficulty_cfg().get("label", "MEDIUM"))
+
+func get_max_attempts() -> int:
+	return int(get_difficulty_cfg().get("max_attempts", MAX_ATTEMPTS))
+
 func start_new_run() -> void:
 	_rng_randomize_code()
-	attempts_left = MAX_ATTEMPTS
+	difficulty = clampi(SettingsManager.difficulty, 0, 2)
+	attempts_left = get_max_attempts()
 	inventory.clear()
 	held_item_id = ""
 	dropped_items.clear()
@@ -83,7 +167,9 @@ func start_new_run() -> void:
 func restore_from_save(data: Dictionary) -> void:
 	_active_char_cache = RosterCatalog.get_character_by_id(str(data.get("character_id", "ananya")))
 	selected_character_id = _active_char_cache.id
-	attempts_left = clampi(int(data.get("attempts_left", MAX_ATTEMPTS)), 1, MAX_ATTEMPTS)
+	difficulty = clampi(int(data.get("difficulty", SettingsManager.difficulty)), 0, 2)
+	var max_att := get_max_attempts()
+	attempts_left = clampi(int(data.get("attempts_left", max_att)), 1, max_att)
 	times_caught = int(data.get("times_caught", 0))
 	run_elapsed_sec = float(data.get("run_elapsed_sec", 0.0))
 	host_escalation = clampi(int(data.get("host_escalation", 0)), 0, 4)
@@ -328,7 +414,8 @@ func trigger_ending(ending_id: String) -> void:
 		"total_evidence": TOTAL_EVIDENCE_COUNT,
 		"evidence_ids": collected_evidence.duplicate(),
 		"attempts_left": attempts_left,
-		"max_attempts": MAX_ATTEMPTS,
+		"max_attempts": get_max_attempts(),
+		"difficulty": get_difficulty_label(),
 		"elapsed_sec": run_elapsed_sec,
 		"times_caught": times_caught,
 	}

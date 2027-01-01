@@ -40,10 +40,14 @@ func get_save_summary() -> Dictionary:
 	_read_meta()
 	if _save_meta.is_empty():
 		return {}
+	var diff_idx := clampi(int(_save_meta.get("difficulty", SettingsManager.difficulty)), 0, 2)
+	var max_att := int((GameManager.DIFFICULTY_PRESETS[diff_idx] as Dictionary).get("max_attempts", GameManager.MAX_ATTEMPTS))
 	return {
 		"character_id": str(_save_meta.get("character_id", "ananya")),
+		"difficulty": diff_idx,
 		"evidence_count": (_save_meta.get("collected_evidence", []) as Array).size(),
-		"attempts_left": int(_save_meta.get("attempts_left", GameManager.MAX_ATTEMPTS)),
+		"attempts_left": int(_save_meta.get("attempts_left", max_att)),
+		"max_attempts": int(_save_meta.get("max_attempts", max_att)),
 		"timestamp": str(_save_meta.get("timestamp", "")),
 		"run_active": bool(_save_meta.get("run_active", false)),
 	}
@@ -69,6 +73,8 @@ func save_game(player_node: Node3D = null) -> bool:
 		"timestamp": Time.get_datetime_string_from_system(false, true),
 		"run_active": GameManager.run_active,
 		"character_id": GameManager.selected_character_id,
+		"difficulty": GameManager.difficulty,
+		"max_attempts": GameManager.get_max_attempts(),
 		"attempts_left": GameManager.attempts_left,
 		"times_caught": GameManager.times_caught,
 		"run_elapsed_sec": GameManager.run_elapsed_sec,

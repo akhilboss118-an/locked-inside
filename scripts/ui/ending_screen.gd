@@ -36,13 +36,14 @@ func _ready() -> void:
 		_:
 			title_label.text = str(epilogue.get("headline", "CAPTURED — CASE NEVER FILED"))
 			title_label.modulate = Color(0.92, 0.32, 0.32)
-			subtitle_label.text = str(epilogue.get("line2", "The captor stopped you after all %d attempts before you could escape." % GameManager.MAX_ATTEMPTS))
+			subtitle_label.text = str(epilogue.get("line2", "The captor stopped you after all %d attempts before you could escape." % int(s.get("max_attempts", GameManager.get_max_attempts()))))
 
 	var lines: Array[String] = [
 		"Player: %s (%s)" % [p_name, p_role],
+		"Difficulty: %s" % str(s.get("difficulty", GameManager.get_difficulty_label())),
 		"Time Elapsed: %02d:%02d" % [mins, rem],
 		"Evidence Submitted: %d / %d" % [ev_count, total_ev],
-		"Times Caught: %d / %d" % [int(s.get("times_caught", 0)), int(s.get("max_attempts", GameManager.MAX_ATTEMPTS))],
+		"Times Caught: %d / %d" % [int(s.get("times_caught", 0)), int(s.get("max_attempts", GameManager.get_max_attempts()))],
 		"",
 		"Case Notes — What Really Happened:",
 	]

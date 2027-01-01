@@ -212,18 +212,36 @@ func _run_tests() -> void:
 	if captor:
 		_assert_true(captor.find_child("DoorRay", true, false) != null, "Captor DoorRay obstacle detector attached")
 
-	# 4. Verify 3-attempt catch flow & endings
+	# 4. Verify Easy / Medium / Hard presets + 3-attempt Hard catch flow & Evidence Bag safety
 	if gm.is_connected("ending_triggered", Callable(world, "_on_ending_triggered")):
 		gm.disconnect("ending_triggered", Callable(world, "_on_ending_triggered"))
-	# Verify Evidence Bag stays SAFE across catches #1 & #2, and resets on new run!
+	gm.call("set_difficulty", 0) # EASY
 	gm.call("start_new_run")
+	_assert_true(int(gm.call("get_max_attempts")) == 5 and int(gm.get("attempts_left")) == 5, "EASY starts with 5 chances")
+	if captor:
+		captor.call("apply_difficulty")
+		_assert_true(absf(float(captor.get("patrol_speed")) - 0.85) < 0.02, "EASY slows Host patrol to 0.85")
+	gm.call("set_difficulty", 1) # MEDIUM (default)
+	gm.call("start_new_run")
+	_assert_true(int(gm.call("get_max_attempts")) == 4 and int(gm.get("attempts_left")) == 4, "MEDIUM starts with 4 chances")
+	if captor:
+		captor.call("apply_difficulty")
+		_assert_true(absf(float(captor.get("patrol_speed")) - 1.00) < 0.02, "MEDIUM sets Host patrol to 1.00")
+	# Verify HARD matches classic 3-catch tuning & Evidence Bag stays SAFE across catches #1 & #2!
+	gm.call("set_difficulty", 2) # HARD
+	gm.call("start_new_run")
+	if captor:
+		captor.call("apply_difficulty")
+		_assert_true(absf(float(captor.get("patrol_speed")) - 1.15) < 0.02, "HARD keeps classic Host patrol 1.15")
 	gm.call("add_item", "ev_newspaper")
 	gm.call("add_item", "ev_photo")
-	_assert_true(bool(gm.call("register_caught")) == true, "1st catch leaves 2 attempts")
+	_assert_true(bool(gm.call("register_caught")) == true, "HARD 1st catch leaves 2 attempts")
 	_assert_true((gm.get("collected_evidence") as Array).size() == 2, "Evidence stays safe in bag after 1st catch")
-	_assert_true(bool(gm.call("register_caught")) == true, "2nd catch leaves 1 attempt")
+	_assert_true(bool(gm.call("register_caught")) == true, "HARD 2nd catch leaves 1 attempt")
 	_assert_true((gm.get("collected_evidence") as Array).size() == 2, "Evidence stays safe in bag after 2nd catch")
-	_assert_true(bool(gm.call("register_caught")) == false, "3rd catch triggers game over")
+	_assert_true(bool(gm.call("register_caught")) == false, "HARD 3rd catch triggers game over")
+	# Return default back to MEDIUM before remaining tests
+	gm.call("set_difficulty", 1)
 
 	# Verify ONE-item-in-hand rule + auto-swap drop + manual Drop button!
 	gm.call("start_new_run")

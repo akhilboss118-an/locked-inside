@@ -1032,7 +1032,7 @@ func _on_player_caught() -> void:
 		GameManager.trigger_ending("caught")
 		return
 
-	_captor.reset_to_patrol(6.0)
+	_captor.reset_to_patrol(float(GameManager.get_difficulty_cfg()["catch_cooldown"]))
 	_play_wakeup_on_bed_cinematic()
 
 func _play_wakeup_on_bed_cinematic() -> void:
@@ -1053,8 +1053,9 @@ func _play_wakeup_on_bed_cinematic() -> void:
 	cap_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cap_lbl.add_theme_font_size_override("font_size", 22)
 	cap_lbl.add_theme_color_override("font_color", Color(0.96, 0.92, 0.84))
-	var ch_num := GameManager.MAX_ATTEMPTS - GameManager.attempts_left + 1
-	cap_lbl.text = "Attempt %d / %d…  You wake up back on the bed." % [ch_num, GameManager.MAX_ATTEMPTS] if GameManager.attempts_left > 1 else "FINAL CHANCE (%d / %d)…  Get out before he returns." % [ch_num, GameManager.MAX_ATTEMPTS]
+	var max_ch := GameManager.get_max_attempts()
+	var ch_num := max_ch - GameManager.attempts_left + 1
+	cap_lbl.text = "Attempt %d / %d…  You wake up back on the bed." % [ch_num, max_ch] if GameManager.attempts_left > 1 else "FINAL CHANCE (%d / %d)…  Get out before he returns." % [ch_num, max_ch]
 	wake_layer.add_child(cap_lbl)
 
 	# Place player lying sideways on WakeBed looking up toward the dark ceiling & candle!

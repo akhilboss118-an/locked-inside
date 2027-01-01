@@ -260,7 +260,7 @@ func _process(delta: float) -> void:
 	if _captor_ref and _captor_ref.has_method("get_mood_text"):
 		var mood := str(_captor_ref.call("get_mood_text"))
 		var c := GameManager.get_active_character()
-		var next_text := "%s (%s)  |  Chances: %d/%d  |  Host: %s" % [c.display_name, c.trait_name, GameManager.attempts_left, GameManager.MAX_ATTEMPTS, mood]
+		var next_text := "%s (%s)  |  Chances: %d/%d  |  %s  |  Host: %s" % [c.display_name, c.trait_name, GameManager.attempts_left, GameManager.get_max_attempts(), GameManager.get_difficulty_label(), mood]
 		if next_text != _last_squad_text:
 			_last_squad_text = next_text
 			squad_label.text = next_text
@@ -344,7 +344,7 @@ func _refresh_hud() -> void:
 	obj_label.text = GameManager.get_current_objective_text()
 	ev_label.text = "Evidence: %d / %d" % [GameManager.collected_evidence.size(), GameManager.TOTAL_EVIDENCE_COUNT]
 	var c := GameManager.get_active_character()
-	_last_squad_text = "%s (%s)  |  Chances: %d/%d" % [c.display_name, c.trait_name, GameManager.attempts_left, GameManager.MAX_ATTEMPTS]
+	_last_squad_text = "%s (%s)  |  Chances: %d/%d  |  %s" % [c.display_name, c.trait_name, GameManager.attempts_left, GameManager.get_max_attempts(), GameManager.get_difficulty_label()]
 	squad_label.text = _last_squad_text
 	if _inv_label:
 		var held := GameManager.get_held_item_id()
@@ -429,7 +429,8 @@ func _populate_journal() -> void:
 		"• %s — %s" % [c.display_name, c.role_title],
 		"  Trait (%s): %s" % [c.trait_name, c.trait_description],
 		"  Past Secret: %s" % c.past_secret,
-		"  Chances Remaining: %d / %d" % [GameManager.attempts_left, GameManager.MAX_ATTEMPTS],
+		"  Difficulty: %s" % GameManager.get_difficulty_label(),
+		"  Chances Remaining: %d / %d" % [GameManager.attempts_left, GameManager.get_max_attempts()],
 	]
 	lines.append("")
 	lines.append("--- INVENTORY ---")

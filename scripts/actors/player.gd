@@ -202,15 +202,16 @@ func _physics_process(delta: float) -> void:
 	var wants_sprint := (Input.is_action_pressed("sprint") or touch_sprint_held) and not is_crouching and moving and stamina > 0.05
 	if wants_sprint:
 		GameManager.mark_tutorial_done("sprinted")
+	var diff_cfg := GameManager.get_difficulty_cfg()
 	var spd := walk_speed
 	if is_crouching:
 		spd = crouch_speed
 	elif wants_sprint:
 		spd = sprint_speed
-		stamina = maxf(0.0, stamina - delta * 0.24 * char_data.stamina_drain_multiplier)
+		stamina = maxf(0.0, stamina - delta * 0.24 * char_data.stamina_drain_multiplier * float(diff_cfg["stamina_drain_mult"]))
 	else:
-		stamina = minf(1.0, stamina + delta * 0.16)
-	spd *= char_data.speed_multiplier
+		stamina = minf(1.0, stamina + delta * float(diff_cfg["stamina_regen"]))
+	spd *= char_data.speed_multiplier * float(diff_cfg["player_speed_mult"])
 
 	velocity.x = dir.x * spd
 	velocity.z = dir.z * spd
@@ -265,7 +266,7 @@ func _physics_process(delta: float) -> void:
 
 func _update_flashlight(delta: float) -> void:
 	if flashlight_on and battery > 0.0:
-		var drain := GameManager.get_active_character().battery_drain_multiplier
+		var drain := GameManager.get_active_character().battery_drain_multiplier * float(GameManager.get_difficulty_cfg()["battery_drain_mult"])
 		battery = maxf(0.0, battery - delta * 0.0055 * drain)
 		if battery <= 0.0:
 			flashlight_on = false

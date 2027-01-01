@@ -15,6 +15,10 @@ extends Control
 @onready var info_label: Label = %InfoLabel
 @onready var stage_pivot: Node3D = %StagePivot
 @onready var quality_btn: Button = %QualityBtn
+@onready var difficulty_btn: Button = %DifficultyBtn
+@onready var diff_easy_btn: Button = %DiffEasyBtn
+@onready var diff_med_btn: Button = %DiffMedBtn
+@onready var diff_hard_btn: Button = %DiffHardBtn
 @onready var volume_slider: HSlider = %VolumeSlider
 @onready var sens_slider: HSlider = %SensSlider
 @onready var stage_cam: Camera3D = %StageCam
@@ -314,7 +318,14 @@ func _refresh_continue_ui() -> void:
 	if has_run:
 		var meta := SaveManager.get_save_summary()
 		var c := RosterCatalog.get_character_by_id(str(meta.get("character_id", "ananya")))
-		save_hint_lbl.text = "Saved Run: %s  |  Proof %d/%d  |  Chances %d/%d" % [c.display_name, int(meta.get("evidence_count", 0)), GameManager.TOTAL_EVIDENCE_COUNT, int(meta.get("attempts_left", 3)), GameManager.MAX_ATTEMPTS]
+		save_hint_lbl.text = "Saved: %s  |  %s  |  Proof %d/%d  |  Chances %d/%d" % [
+			c.display_name,
+			SettingsManager.get_difficulty_name(int(meta.get("difficulty", SettingsManager.difficulty))),
+			int(meta.get("evidence_count", 0)),
+			GameManager.TOTAL_EVIDENCE_COUNT,
+			int(meta.get("attempts_left", 4)),
+			int(meta.get("max_attempts", 4))
+		]
 	else:
 		save_hint_lbl.text = "Endings Unlocked: %d / 3" % SaveManager.unlocked_endings.size()
 
@@ -342,6 +353,22 @@ func _populate_credits() -> void:
 
 func _sync_settings_ui() -> void:
 	quality_btn.text = "Graphics: LOW (Best for Mobile)" if SettingsManager.quality == SettingsManager.Quality.LOW else "Graphics: MEDIUM"
+	var d := SettingsManager.difficulty
+	var d_desc := "EASY (Relaxed • 5 Chances)"
+	if d == SettingsManager.Difficulty.MEDIUM:
+		d_desc = "MEDIUM (Balanced • 4 Chances)"
+	elif d == SettingsManager.Difficulty.HARD:
+		d_desc = "HARD (Classic • 3 Chances)"
+	if difficulty_btn:
+		difficulty_btn.text = "Difficulty: " + d_desc
+	var btns := [diff_easy_btn, diff_med_btn, diff_hard_btn]
+	var cols := [Color(0.55, 0.92, 0.62), Color(0.98, 0.84, 0.36), Color(0.96, 0.42, 0.38)]
+	for i in range(btns.size()):
+		var b: Button = btns[i]
+		if b:
+			var active := (i == d)
+			b.set_pressed_no_signal(active)
+			b.modulate = cols[i] if active else Color(0.76, 0.78, 0.84, 0.85)
 	volume_slider.value = SettingsManager.master_volume
 	sens_slider.value = SettingsManager.look_sensitivity
 	var svp := get_node_or_null("ViewportWrap/SubViewport") as SubViewport
@@ -387,6 +414,15 @@ func _on_quality_btn_pressed() -> void:
 	var nxt := SettingsManager.Quality.MEDIUM if SettingsManager.quality == SettingsManager.Quality.LOW else SettingsManager.Quality.LOW
 	SettingsManager.set_quality(nxt)
 	_sync_settings_ui()
+
+func _on_difficulty_selected(preset: int) -> void:
+	AudioManager.play_sfx("click", -5.0)
+	GameManager.set_difficulty(preset)
+	_sync_settings_ui()
+
+func _on_difficulty_btn_pressed() -> void:
+	var nxt := (SettingsManager.difficulty + 1) % 3
+	_on_difficulty_selected(nxt)
 
 func _on_volume_changed(val: float) -> void:
 	SettingsManager.set_master_volume(val)

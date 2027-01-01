@@ -196,7 +196,37 @@ text = "CHOOSE 1 OF 3 PLAYERS"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.86, 0.90, 0.8)
 theme_override_font_sizes/font_size = 14
-text = "Tap any character or tab below   "
+text = "Difficulty:  "
+
+[node name="DiffRow" type="HBoxContainer" parent="SelectOverlay/TopBar/HBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="DiffEasyBtn" type="Button" parent="SelectOverlay/TopBar/HBox/DiffRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(78, 36)
+layout_mode = 2
+toggle_mode = true
+text = "EASY"
+
+[node name="DiffMedBtn" type="Button" parent="SelectOverlay/TopBar/HBox/DiffRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 36)
+layout_mode = 2
+toggle_mode = true
+text = "MEDIUM"
+
+[node name="DiffHardBtn" type="Button" parent="SelectOverlay/TopBar/HBox/DiffRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(78, 36)
+layout_mode = 2
+toggle_mode = true
+text = "HARD"
+
+[node name="SpacerDiff" type="Control" parent="SelectOverlay/TopBar/HBox"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
 
 [node name="BackBtn" type="Button" parent="SelectOverlay/TopBar/HBox"]
 custom_minimum_size = Vector2(116, 40)
@@ -296,9 +326,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -260.0
-offset_top = -180.0
+offset_top = -205.0
 offset_right = 260.0
-offset_bottom = 180.0
+offset_bottom = 205.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -316,6 +346,12 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 text = "Graphics: LOW (Best for Mobile)"
+
+[node name="DifficultyBtn" type="Button" parent="SettingsPanel/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Difficulty: MEDIUM (Balanced)"
 
 [node name="VolLabel" type="Label" parent="SettingsPanel/VBox"]
 layout_mode = 2
@@ -391,7 +427,11 @@ text = "BACK"
 [connection signal="pressed" from="MainPanel/VBox/SettingsBtn" to="." method="_on_settings_pressed"]
 [connection signal="pressed" from="MainPanel/VBox/CreditsBtn" to="." method="_on_credits_pressed"]
 [connection signal="pressed" from="MainPanel/VBox/QuitBtn" to="." method="_on_quit_pressed"]
+[connection signal="pressed" from="SelectOverlay/TopBar/HBox/DiffRow/DiffEasyBtn" to="." method="_on_difficulty_selected" binds= [0]]
+[connection signal="pressed" from="SelectOverlay/TopBar/HBox/DiffRow/DiffMedBtn" to="." method="_on_difficulty_selected" binds= [1]]
+[connection signal="pressed" from="SelectOverlay/TopBar/HBox/DiffRow/DiffHardBtn" to="." method="_on_difficulty_selected" binds= [2]]
 [connection signal="pressed" from="SelectOverlay/TopBar/HBox/BackBtn" to="." method="_on_back_pressed"]
+[connection signal="pressed" from="SettingsPanel/VBox/DifficultyBtn" to="." method="_on_difficulty_btn_pressed"]
 [connection signal="pressed" from="SelectOverlay/StageHitZones/Hit0" to="." method="_on_stage_slot_clicked" binds= [0]]
 [connection signal="pressed" from="SelectOverlay/StageHitZones/Hit1" to="." method="_on_stage_slot_clicked" binds= [1]]
 [connection signal="pressed" from="SelectOverlay/StageHitZones/Hit2" to="." method="_on_stage_slot_clicked" binds= [2]]

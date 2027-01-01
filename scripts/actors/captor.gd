@@ -57,6 +57,7 @@ func _ready() -> void:
 	floor_snap_length = 0.45
 	floor_max_angle = deg_to_rad(52.0)
 	add_to_group("captor")
+	apply_difficulty()
 
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
@@ -171,7 +172,16 @@ func _play_anim(anim_name: String, speed: float = 1.0, force: bool = false) -> v
 func play_external_anim(anim_name: String, speed: float = 1.0) -> void:
 	_play_anim(anim_name, speed, true)
 
+func apply_difficulty() -> void:
+	var cfg := GameManager.get_difficulty_cfg()
+	patrol_speed = float(cfg["patrol_speed"])
+	investigate_speed = float(cfg["investigate_speed"])
+	chase_speed = float(cfg["chase_speed"])
+	sight_range = float(cfg["sight_range"])
+	catch_distance = float(cfg["catch_distance"])
+
 func setup_ai(player: PlayerController, points: Array[Vector3], home: Vector3) -> void:
+	apply_difficulty()
 	_player_ref = player
 	patrol_points = points
 	_home_pos = home
@@ -229,15 +239,17 @@ func did_witness_hide(spot_pos: Vector3) -> bool:
 func on_noise_heard(origin: Vector3, radius: float) -> void:
 	if _paused or _attack_busy or state == State.COOLDOWN:
 		return
+	var cfg := GameManager.get_difficulty_cfg()
+	var n_mult := float(cfg["noise_mult"])
 	var dist := global_position.distance_to(origin)
 	# Ignore quiet everyday sounds unless Host is practically right beside you!
 	if radius < 8.0:
-		if dist > 3.2:
+		if dist > 3.2 * n_mult:
 			return
 	else:
 		# Only genuinely LOUD noises (running, bumping objects, dropping/throwing, locks) stack cross-floor lure heat!
-		_noise_heat = minf(2.6, _noise_heat + 0.55)
-	var effective_radius := radius + (_noise_heat * 5.2 if radius >= 8.0 else 0.0)
+		_noise_heat = minf(2.6, _noise_heat + 0.55 * n_mult)
+	var effective_radius := (radius + (_noise_heat * 5.2 if radius >= 8.0 else 0.0)) * n_mult
 	if dist <= effective_radius:
 		var floor_diff := origin.y - global_position.y
 		_last_seen_pos = origin
@@ -302,7 +314,7 @@ func _physics_process(delta: float) -> void:
 				_enter_chase()
 			elif nav_agent.is_navigation_finished() or _state_timer <= 0.0:
 				state = State.SEARCH
-				_state_timer = 4.2
+				_state_timer = float(GameManager.get_difficulty_cfg()["search_dur"])
 				_play_anim("breathing_idle", 1.1, true)
 				AudioManager.play_enemy_breath(-10.0)
 			else:
@@ -312,12 +324,12 @@ func _physics_process(delta: float) -> void:
 			if can_see:
 				_last_seen_pos = _player_ref.global_position
 				_set_target(_last_seen_pos)
-				_state_timer = 4.0
+				_state_timer = float(GameManager.get_difficulty_cfg()["chase_lose_dur"])
 			else:
 				_state_timer -= delta
 				if nav_agent.is_navigation_finished() or _state_timer <= 0.0:
 					state = State.SEARCH
-					_state_timer = 4.2
+					_state_timer = float(GameManager.get_difficulty_cfg()["search_dur"])
 					_play_anim("breathing_idle", 1.1, true)
 					AudioManager.play_enemy_breath(-9.0)
 			if dist_to_player <= catch_distance and not _player_ref.is_effectively_hidden():
@@ -337,7 +349,7 @@ func _physics_process(delta: float) -> void:
 					_play_anim("walking", 0.68)
 				return
 
-	var esc_mult := 1.0 + float(GameManager.host_escalation) * 0.035
+	var esc_mult := 1.0 + float(GameManager.host_escalation) * float(GameManager.get_difficulty_cfg()["esc_speed_mult"])
 	var spd := patrol_speed
 	if state == State.INVESTIGATE:
 		spd = investigate_speed
@@ -454,7 +466,7 @@ func _enter_chase() -> void:
 		GameManager.post_message("HE SAW YOU! Run or hide!", 2.0)
 	AudioManager.set_chase_active(true)
 	state = State.CHASE
-	_state_timer = 4.2
+	_state_timer = float(GameManager.get_difficulty_cfg()["chase_lose_dur"])
 	_last_seen_pos = _player_ref.global_position
 	_set_target(_last_seen_pos)
 
@@ -475,11 +487,12 @@ func _check_player_sight() -> bool:
 	var target_pos := _player_ref.global_position + Vector3(0, 1.20, 0)
 	var diff := target_pos - eye_pos
 	var dist := diff.length()
-	var effective_range := sight_range + float(GameManager.host_escalation) * 0.75
+	var cfg := GameManager.get_difficulty_cfg()
+	var effective_range := sight_range + float(GameManager.host_escalation) * float(cfg["esc_sight_bonus"])
 	if _player_ref.is_crouching and not _player_ref.flashlight_on:
-		effective_range = 5.5
+		effective_range = float(cfg["crouch_dark_sight"])
 	elif _player_ref.is_crouching:
-		effective_range = 9.0
+		effective_range = float(cfg["crouch_light_sight"])
 	if dist > effective_range:
 		return false
 	var flat_dir := Vector3(diff.x, 0, diff.z).normalized()
